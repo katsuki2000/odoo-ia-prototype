@@ -6098,3 +6098,8 @@ Date : 22/11/2026, branche `memoire-final`. Dernier numero lu avant ecriture : 2
 - Ecart : la consigne (l. 53) disait toujours « il n'y en a pas dans la societe active ». C'est faux pour les modeles sans champ `company_id` (`mail.message`, `mail.followers`, etc.), qui ne sont pas filtres par societe. L'agent affichait « aucun message dans My Company (San Francisco) » alors que la societe n'est pas la cause du resultat vide.
 - Changement : la consigne dit maintenant « il n'y en a aucun correspondant » et ne mentionne la societe que si fields_get a montre un champ `company_id` sur le modele lu. Generique, valable sur toute instance Odoo 17 (regle 20).
 - Tests : 128 passed (memes fichiers que 2059). `py_compile` OK. Aucun commit.
+
+## Section 2062 : prompt : examples de champs de type elargis (message_type + formulation generique) (journal, 22/11/2026)
+- Ecart : la consigne (l. 57) ne citait que `type` et `move_type` comme exemples de champs qui distinguent la nature des enregistrements. Le LLM ne l'appliquait pas a `message_type` sur `mail.message` et renvoyait une notification systeme au lieu du dernier message ecrit par l'utilisateur.
+- Changement : ajout de `message_type` comme troisieme exemple + formulation generique « ou tout champ de selection qui distingue la nature de l'enregistrement ». Le pattern existant est conserve, pas de fix chirurgical.
+- Tests : 128 passed. Aucune garantie que gemma4:26b appliquera la consigne : a verifier dans le chat.
