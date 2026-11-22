@@ -1,0 +1,143 @@
+@startuml
+top to bottom direction
+
+skinparam dpi 300
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam linetype polyline
+skinparam defaultFontName Arial
+skinparam defaultFontSize 12
+skinparam nodesep 30
+skinparam ranksep 40
+skinparam padding 4
+skinparam classAttributeIconSize 0
+
+hide circle
+hide empty members
+
+skinparam class {
+  BackgroundColor #7ACFF5
+  HeaderBackgroundColor #7ACFF5
+  BorderColor #333333
+  BorderThickness 1
+  FontStyle bold
+  FontColor #253E4A
+  AttributeFontColor #253E4A
+  AttributeFontSize 11
+  StereotypeFontColor #253E4A
+}
+
+skinparam arrow {
+  Color #333333
+  FontSize 11
+  FontColor #253E4A
+}
+
+class "search" as Search <<module>> {
+  +retrieve(query, top_k, ...) : list[dict]
+  +get_retriever() : tuple
+  +quick_retrieve(query, top_k, ...) : list[dict]
+}
+
+class "search_hybrid" as SearchHybrid <<module>> {
+  +vector_search(chroma_manager, query, ...) : list
+  +hybrid_search(chroma_manager, bm25_index, ...) : list
+}
+
+class "search_ranking" as SearchRanking <<module>> {
+  +reciprocal_rank_fusion(vector_results, ...) : list
+  +select_top(fused, top_k, ...) : list
+}
+
+class "search_contiguous" as SearchContiguous <<module>> {
+  +contains_list_or_table(text) : bool
+  +fetch_source_chunks(chroma_manager, ...) : dict
+  +expand_dominant_documents(results, ...) : list
+  +expand_contiguous_chunks(results, ...) : list
+  -_adjacent_indexes(meta, available) : Iterator[int]
+}
+
+class "drive_guard" as DriveGuard <<module>> {
+  +is_drive_chunk(item) : bool
+  +filter_current_drive_chunks(items, ...) : list
+}
+
+class BM25Index {
+  -_doc_ids : list[str]
+  -_doc_texts : list[str]
+  -_doc_metadatas : list[dict]
+  -_bm25 : BM25Okapi | None
+  +is_built : bool
+  +size : int
+  +matches(chroma_manager) : bool
+  +build_from_chroma(chroma_manager) : int
+  +search(query, top_k) : list[dict]
+}
+
+class ChromaManager {
+  +collection
+  +query(query_text, top_k, where) : dict
+}
+
+class "generate_node" as GenerateNode <<module>> {
+  -_build_answer_llm()
+  +generate(state) : dict
+}
+
+class "prompts" as Prompts <<module>> {
+  +DOCUMENTARY_RAG_SYSTEM_PROMPT : str
+  +build_rag_messages(question, ...) : list
+}
+
+class "generate_helpers" as GenerateHelpers <<module>> {
+  +build_source_aliases(chunks) : dict
+  +format_context(alias_map) : str
+  +verify_used_sources(used_source_aliases, ...) : list
+  +cited_chunks(used_source_aliases, ...) : list
+  +strip_source_aliases(answer) : str
+  +has_low_quality_ocr(chunks) : bool
+  +compute_rag_confidence(chunks) : float
+  +parse_raw_json_answer(raw_text) : str | None
+}
+
+class LLMResponse {
+  +answer : str
+  +confidence : float
+  +used_sources : list[str]
+}
+
+class AssistantResponse {
+  +answer : str
+  +sources : list[SourceReference]
+  +confidence : float
+  +ocr_warning : bool = False
+  +route : str | None
+}
+
+class SourceReference {
+  +source : str
+  +doc_type : str
+  +title : str
+  +snippet : str
+  +page : int | None
+}
+
+Search .down.> SearchHybrid : recherche hybride
+Search .down.> SearchContiguous : passages voisins
+Search .left.> DriveGuard : écarter les\npassages obsolètes
+Search .down.> SearchRanking : sélection
+SearchHybrid .down.> BM25Index : lexicale
+SearchHybrid .down.> ChromaManager : vectorielle
+SearchHybrid .down.> SearchRanking : fusion RRF
+BM25Index .right.> ChromaManager : s'alimenter
+SearchContiguous .down.> ChromaManager : lire
+GenerateNode .right.> LLMResponse : réponse structurée
+GenerateNode .down.> Prompts : prompt
+GenerateNode .down.> GenerateHelpers : sources
+GenerateNode .down.> AssistantResponse : produire
+GenerateHelpers .down.> SourceReference : créer
+AssistantResponse --> "0..*" SourceReference : sources
+
+ChromaManager -[hidden]down- GenerateNode
+SearchRanking -[hidden]down- GenerateNode
+@enduml

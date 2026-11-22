@@ -1,0 +1,143 @@
+@startuml
+top to bottom direction
+
+skinparam dpi 300
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam linetype polyline
+skinparam defaultFontName Arial
+skinparam defaultFontSize 12
+skinparam nodesep 50
+skinparam ranksep 60
+skinparam padding 4
+skinparam classAttributeIconSize 0
+
+hide circle
+hide empty members
+
+skinparam class {
+  BackgroundColor #7ACFF5
+  HeaderBackgroundColor #7ACFF5
+  BorderColor #333333
+  BorderThickness 1
+  FontStyle bold
+  FontColor #253E4A
+  AttributeFontColor #253E4A
+  AttributeFontSize 11
+  StereotypeFontColor #253E4A
+}
+
+skinparam arrow {
+  Color #333333
+  FontSize 11
+  FontColor #253E4A
+}
+
+class GoogleDriveSettings {
+  +folder_ids : tuple[str, ...]
+  +approved_for_rag : bool = False
+  +timeout : float = 30
+  +max_bytes : int = 20 * 1024 * 1024
+  +max_files : int = 10000
+  +sync_interval : float = 300
+  {static} +current() : GoogleDriveSettings
+}
+
+class "scheduler" as Scheduler <<module>> {
+  +DRIVE_SYNC : str
+  +INGESTION_STATUS : dict
+  +start_drive_sync_loop() : Event
+}
+
+class "periodic" as Periodic <<module>> {
+  +run_periodically(action, ...) : None
+  +failure_report(error) : dict
+}
+
+class DriveScopeUnavailable <<exception>>
+
+class "google_drive_sync" as GoogleDriveSync <<module>> {
+  +synchronize_google_drive(...) : dict
+  +refresh_documents(...) : dict
+  -_refresh_document(...) : tuple
+  +verify_folders(...) : None
+  +drive_inventory(manager) : list[tuple]
+  +deactivate_chunks(...) : int
+  +drive_sync_lock(manager) : FileLock
+  +configured_synchronizer(...) : Callable
+}
+
+class "logging_utils" as LoggingUtils <<module>> {
+  +now_iso() : str
+  +write_ingestion_event(...) : dict
+}
+
+class GoogleDriveClient {
+  +credentials
+  +opener
+  +timeout : float
+  +max_bytes : int
+  -_request(path, ...)
+  +list_documents(...) : list[dict]
+  +download(record, destination) : None
+}
+
+class "document_loader" as DocumentLoader <<module>> {
+  +load_document(file_path, ...) : tuple
+}
+
+class ChromaManager {
+  +db_path : Path
+  +embedding_model : str
+  +collection_name : str
+  +client
+  +collection
+  +add_chunks(texts, ...) : list[str]
+  +delete_by_ids(ids) : int
+}
+
+class PDFLoader {
+  +chunk_size : int
+  +chunk_overlap : int
+  +ocr_threshold : float
+  +splitter
+  +load_and_chunk(pdf_path, ...) : dict
+  -_extract_text_from_pdf(reader) : str
+  -_extract_text_via_ocr(pdf_path) : str
+}
+
+class WikiLoader {
+  +chunk_size : int
+  +chunk_overlap : int
+  +splitter
+  +load_text_file(file_path, ...) : dict
+  +load_markdown_file(file_path, ...) : dict
+  +load_docx_file(file_path, ...) : dict
+  -_chunk_content(content, ...) : dict
+}
+
+class OllamaEmbeddingFunction {
+  +base_url : str
+  +endpoint : str
+  +model : str
+  +timeout : float
+  +max_retries : int
+  +batch_size : int
+  -_embed_batch(texts) : list[list[float]]
+  +<U+005F><U+005F>call<U+005F><U+005F>(input) : Embeddings
+}
+
+Scheduler .left.> GoogleDriveSettings : lire la configuration
+Scheduler .right.> Periodic : planifier
+Scheduler .down.> GoogleDriveSync : lancer la synchronisation
+Scheduler .down.> LoggingUtils : journaliser
+GoogleDriveSync .left.> DriveScopeUnavailable : lever / intercepter
+GoogleDriveSync .down.> GoogleDriveClient : inventorier et télécharger
+GoogleDriveSync .down.> DocumentLoader : charger chaque document
+GoogleDriveSync .down.> ChromaManager : mettre à jour l'index
+DocumentLoader .down.> PDFLoader : .pdf
+DocumentLoader .down.> WikiLoader : .txt, .md, .docx
+ChromaManager .down.> OllamaEmbeddingFunction : générer les embeddings
+
+GoogleDriveSync -[hidden]right- LoggingUtils
+@enduml

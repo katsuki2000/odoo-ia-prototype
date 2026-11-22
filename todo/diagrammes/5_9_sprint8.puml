@@ -1,0 +1,76 @@
+@startuml
+top to bottom direction
+
+skinparam dpi 300
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam linetype polyline
+skinparam defaultFontName Arial
+skinparam defaultFontSize 12
+skinparam nodesep 35
+skinparam ranksep 45
+skinparam padding 4
+skinparam classAttributeIconSize 0
+
+hide circle
+hide empty members
+
+skinparam class {
+  BackgroundColor #7ACFF5
+  HeaderBackgroundColor #7ACFF5
+  BorderColor #333333
+  BorderThickness 1
+  FontStyle bold
+  FontColor #253E4A
+  AttributeFontColor #253E4A
+  AttributeFontSize 11
+  StereotypeFontColor #253E4A
+}
+
+skinparam arrow {
+  Color #333333
+  FontSize 11
+  FontColor #253E4A
+}
+
+class MiroAiSystray {
+  +state.loading : bool
+  +state.showHistory : bool
+  +state.loadingSessions : bool
+  +state.sessions : list
+  +state.sessionId : str
+  +toggleHistory()
+  +loadSessions()
+  +loadSession(sessionId)
+  +formatSessionDate(isoString)
+  +getExchangeCountLabel(count)
+}
+
+class MiroAiController {
+  +sessions(limit)
+  +history(session_id)
+}
+
+class MiroAiLog {
+  +_name = 'miro.ai.log'
+  +_order = 'create_date desc, id desc'
+  +question : Text
+  +answer : Text
+  +user_id : Many2one
+  +company_id : Many2one
+  +session_id : Char
+  +response_time_ms : Integer
+  +sources_text : Text
+  +sources_count : Integer
+  +metadata_text : Text
+  +state : Selection
+  -_compute_sources_count()
+  +log_query(question, ...)
+  +get_sessions(limit)
+  +get_session_history(session_id)
+  -_gc_old_logs()
+}
+
+MiroAiSystray .right.> MiroAiController : RPC /miro_ai/sessions\net /miro_ai/history
+MiroAiController .right.> MiroAiLog : lire / journaliser\nvia ORM
+@enduml

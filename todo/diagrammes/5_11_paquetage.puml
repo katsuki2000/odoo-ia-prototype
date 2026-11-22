@@ -1,0 +1,68 @@
+@startuml 5_11_paquetage
+' v5 : core decompose en core.graph (orchestration) + core (socle partage) -> plus de cycle.
+' Fleches colorees par paquet source. Hors perimetre : evaluation, scripts, tests.
+top to bottom direction
+skinparam dpi 220
+skinparam shadowing false
+skinparam roundcorner 4
+skinparam linetype polyline
+skinparam nodesep 28
+skinparam ranksep 50
+skinparam padding 5
+skinparam defaultFontName "DejaVu Sans"
+skinparam defaultFontSize 10
+skinparam defaultTextAlignment center
+skinparam package {
+  BackgroundColor #76CBF5
+  BorderColor #2B4C5E
+  FontColor #111827
+  FontStyle bold
+}
+skinparam rectangle {
+  BackgroundColor #E0F2FE
+  BorderColor #2B4C5E
+  FontColor #111827
+}
+
+package "odoo_addons.miro_ai" as pkg_odoo {
+  rectangle "static.src (OWL 2.0)\ncontrollers · models\nviews · security · i18n" as r_odoo
+}
+package "api" as pkg_api {
+  rectangle "routes (ask, ingestion, system)\nauth (JWT) · ask_jobs\nschemas · main" as r_api
+}
+together {
+  package "core.graph" as pkg_graph {
+    rectangle "graph (LangGraph)\ngraph_nodes · verify_node" as r_graph
+  }
+  package "document_rag" as pkg_rag {
+    rectangle "ingestion (Drive, PDF, Wiki)\nvectorstore (ChromaDB)\nretrieval (BM25, RRF) · generation" as r_rag
+  }
+  package "erp_data" as pkg_erp {
+    rectangle "agent (ReAct) · tools (ORM)\nruntime (discovery, identity)\nconnector (XML-RPC)" as r_erp
+  }
+}
+package "core" as pkg_core {
+  rectangle "schemas · state · evidence · llm\nmessages · markdown_format\nsession · verification" as r_core
+}
+package "config" as pkg_config {
+  rectangle "settings.py\ngoogle_drive.py\nodoo_credentials.py" as r_config
+}
+
+pkg_odoo .right.> pkg_api : <<HTTP REST / JWT>>
+pkg_api .[#1F6FB2]down.> pkg_rag
+pkg_api .[#1F6FB2]down.> pkg_graph
+pkg_api .[#1F6FB2]down.> pkg_erp
+pkg_graph .[#D9730D]left.> pkg_rag
+pkg_graph .[#D9730D]right.> pkg_erp
+pkg_rag .[#4B5563]down.> pkg_core
+pkg_graph .[#D9730D]down.> pkg_core
+pkg_erp .[#4B5563]down.> pkg_core
+pkg_api .[#1F6FB2]down.> pkg_core
+pkg_core -[hidden]right- pkg_config
+
+legend bottom
+  Flèches pointillées = <<import>> (sauf <<HTTP REST / JWT>>) ; couleur = paquet source
+  (bleu : api, orange : core.graph, gris : document_rag / erp_data).
+  config est importé par api, core.graph, document_rag, erp_data et core (flèches omises).
+endlegend
+@enduml
