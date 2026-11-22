@@ -6103,3 +6103,8 @@ Date : 22/11/2026, branche `memoire-final`. Dernier numero lu avant ecriture : 2
 - Ecart : la consigne (l. 57) ne citait que `type` et `move_type` comme exemples de champs qui distinguent la nature des enregistrements. Le LLM ne l'appliquait pas a `message_type` sur `mail.message` et renvoyait une notification systeme au lieu du dernier message ecrit par l'utilisateur.
 - Changement : ajout de `message_type` comme troisieme exemple + formulation generique « ou tout champ de selection qui distingue la nature de l'enregistrement ». Le pattern existant est conserve, pas de fix chirurgical.
 - Tests : 128 passed. Aucune garantie que gemma4:26b appliquera la consigne : a verifier dans le chat.
+
+## Section 2063 : prompt du demandeur : exclure le contenu genere automatiquement quand le modele le distingue (journal, 22/11/2026)
+- Ecart : apres 2062, le LLM voit `message_type` dans fields_get mais ne filtre pas par `comment`. Il renvoie toujours « Calendar Event created » (notification systeme). Le LLM appelle fields_get (force par `require_described`) mais ne rappelle pas fields_get avec field_names pour voir les valeurs de selection, et ne filtre pas.
+- Changement : le message du demandeur (requester_message dans prompts.py) ajoute : « Si le modele melange du contenu ecrit par l'utilisateur et du contenu genere automatiquement (champ de selection tel que message_type, type), lis ses valeurs avec fields_get et ne retiens que les enregistrements ecrits par l'utilisateur. » Generique (tout modele, tout champ de selection), place dans le contexte « mes enregistrements ».
+- Tests : 128 passed. A verifier dans le chat : aucune garantie que gemma4:26b suivra cette consigne supplementaire.

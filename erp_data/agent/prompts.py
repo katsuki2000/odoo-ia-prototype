@@ -164,7 +164,10 @@ def build_orm_agent_messages(
         f"Demandeur : {requester['name']} (res.users id {requester['user_id']}, res.partner id {requester['partner_id']}). "
         "« je », « moi », « mon », « mes » désignent ce demandeur : pour filtrer « mes » enregistrements, utilise un champ "
         "stocké qui relie le modèle à res.partner ou à res.users (auteur, propriétaire, responsable, destinataire) "
-        "avec ces identifiants, confirmé par fields_get."
+        "avec ces identifiants, confirmé par fields_get. "
+        "Si le modèle mélange du contenu écrit par l'utilisateur et du contenu généré automatiquement "
+        "(champ de sélection tel que message_type, type), lis ses valeurs avec fields_get et ne retiens "
+        "que les enregistrements écrits par l'utilisateur."
     ))] if requester else []
     today = datetime.now(timezone.utc).date().isoformat()
     return [
