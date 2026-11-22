@@ -545,3 +545,27 @@ def test_to_many_ids_are_kept_when_their_names_cannot_be_read(requester_uid, moc
     _to_many_connector(mock_connector, refused)
     rows = orm_search_read("project.task", fields=["name", "user_ids"]).evidence[0].value
     assert rows[0]["user_ids"] == [6, 2]
+
+
+def test_domain_on_non_searchable_field_is_refused_before_xmlrpc(requester_uid, mock_connector):
+    mock_connector.fields_get.side_effect = lambda uid, model, names: {
+        n: {"type": "boolean", "store": False, "searchable": False} for n in names
+    }
+    with pytest.raises(OrmRuntimeError, match=r"is_current_user_or_guest_author.*not searchable"):
+        orm_search_read("mail.message", domain=[("is_current_user_or_guest_author", "=", True)], fields=["body"])
+    mock_connector.search_read.assert_not_called()
+
+
+def test_requester_identity_reads_user_and_partner_from_the_session(requester_uid, mock_connector):
+    mock_connector.read.return_value = [{"id": 7, "name": "Marc Demo", "partner_id": [12, "Marc Demo"]}]
+    assert read_tools.requester_identity() == {"user_id": 7, "name": "Marc Demo", "partner_id": 12}
+    mock_connector.read.assert_called_once_with(7, "res.users", [7], fields=["name", "partner_id"])
+
+
+def test_requester_identity_is_none_when_odoo_refuses_the_read(requester_uid, mock_connector):
+    mock_connector.read.side_effect = OdooConnectorError("access denied")
+    assert read_tools.requester_identity() is None
+
+
+def test_requester_identity_is_none_without_a_requester(mock_connector):
+    assert read_tools.requester_identity() is None

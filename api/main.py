@@ -1,5 +1,7 @@
 """FastAPI application of the MIRO AI API."""
 
+import logging
+import os
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
@@ -9,6 +11,12 @@ from api.routes import ask, ingestion, system
 from api.auth import get_jwt_secret
 from config.settings import API_HOST, API_PORT, CORS_ALLOWED_ORIGINS
 from document_rag.ingestion.scheduler import INGESTION_STATUS, start_drive_sync_loop
+
+
+logging.basicConfig(
+    level=os.getenv("LOG_LEVEL", "INFO").upper(),
+    format="%(levelname)s:     %(name)s - %(message)s",
+)
 
 
 @asynccontextmanager

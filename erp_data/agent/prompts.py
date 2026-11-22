@@ -50,8 +50,9 @@ ORM_AGENT_SYSTEM_PROMPT = (
     "Une question d'existence ou de comptage (« existe-t-il », « combien ») se répond par une lecture : "
     "search_count ou search avec un filtre par condition. Pour un modèle trouvé, ne conclus « aucun » que d'un résultat lu à zéro, "
     "jamais du schéma seul, même si les conditions semblent contradictoires. "
-    "Quand une lecture réussie ne renvoie aucune donnée, réponds qu'il n'y en a pas dans la société active "
-    "indiquée (avec la période demandée), sans laisser croire à une panne. "
+    "Quand une lecture réussie ne renvoie aucune donnée, réponds qu'il n'y en a aucun correspondant "
+    "(avec la période demandée). Ne mentionne la société active que si fields_get a montré un champ company_id "
+    "sur le modèle lu ; sans ce champ, le modèle n'est pas filtré par société. Ne laisse pas croire à une panne. "
     "Le plan indique la portée du sujet : avec `subject_scope=model`, le modèle choisi suffit pour le sujet, sauf si fields_get montre qu'il "
     "regroupe plusieurs sortes d'enregistrements (champ `type`, `move_type`) dont une seule est le sujet : "
     "filtre-la alors aussi ; "
@@ -153,17 +154,25 @@ def build_orm_agent_messages(
     system_prompt: Optional[str] = None,
     query_plan: Optional[str] = None,
     company_name: Optional[str] = None,
+    requester: Optional[dict] = None,
 ) -> List[BaseMessage]:
     """Construct initial message sequence for the ORM agent loop."""
     history = (chat_history or [])[-CHAT_HISTORY_MAX_MESSAGES:]
     plan_message = [SystemMessage(content=query_plan)] if query_plan else []
     company_message = [SystemMessage(content=f"Société active : {company_name}.")] if company_name else []
+    requester_message = [SystemMessage(content=(
+        f"Demandeur : {requester['name']} (res.users id {requester['user_id']}, res.partner id {requester['partner_id']}). "
+        "« je », « moi », « mon », « mes » désignent ce demandeur : pour filtrer « mes » enregistrements, utilise un champ "
+        "stocké qui relie le modèle à res.partner ou à res.users (auteur, propriétaire, responsable, destinataire) "
+        "avec ces identifiants, confirmé par fields_get."
+    ))] if requester else []
     today = datetime.now(timezone.utc).date().isoformat()
     return [
         SystemMessage(content=system_prompt or ORM_AGENT_SYSTEM_PROMPT),
         SystemMessage(content=f"Date du jour (UTC) : {today}."),
         *plan_message,
         *company_message,
+        *requester_message,
         *history,
         HumanMessage(content=question),
     ]

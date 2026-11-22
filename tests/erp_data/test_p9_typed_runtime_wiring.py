@@ -1082,3 +1082,11 @@ def test_a_model_lost_after_a_successful_read_cites_no_source_and_says_so(monkey
     assert response.sources == []
     assert response.confidence == ORM_CONFIDENCE_WITHOUT_DATA
     assert out["timing"]["hop_count"] == 1
+
+
+def test_orm_messages_state_the_requester_only_when_known():
+    requester = {"user_id": 7, "name": "Marc Demo", "partner_id": 12}
+    known = [m.content for m in build_orm_agent_messages("Mon dernier message ?", requester=requester)]
+    assert any("Demandeur : Marc Demo (res.users id 7, res.partner id 12)" in text for text in known)
+    unknown = [m.content for m in build_orm_agent_messages("Mon dernier message ?")]
+    assert not any(text.startswith("Demandeur :") for text in unknown)

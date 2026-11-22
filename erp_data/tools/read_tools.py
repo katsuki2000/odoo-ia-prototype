@@ -67,6 +67,19 @@ def active_company_name() -> Optional[str]:
     return rows[0]["name"] if rows else None
 
 
+def requester_identity() -> Optional[dict]:
+    """The requester read from the session (never from the LLM): user id, name and partner id; None when unreadable."""
+    try:
+        uid = require_execution_uid()
+        rows = _get_connector().read(uid, "res.users", [uid], fields=["name", "partner_id"])
+    except (OdooConnectorError, OrmRuntimeError):
+        return None
+    if not rows or not rows[0].get("partner_id"):
+        return None
+    partner_id, _partner_name = rows[0]["partner_id"]
+    return {"user_id": uid, "name": rows[0]["name"], "partner_id": partner_id}
+
+
 def _window(rows: list, capped: int) -> tuple[list, bool]:
     """Cut rows fetched with capped + 1 to capped; truncated only when a further row exists."""
     return rows[:capped], len(rows) > capped
@@ -196,6 +209,11 @@ def _assert_domain_fields_exist(model: str, domain: list) -> None:
                 raise OrmRuntimeError(
                     f"unknown field {path!r} in domain: {current_model} has no such field; {hint}"
                     "read the full field list with fields_get"
+                )
+            if info.get("searchable") is False:
+                raise OrmRuntimeError(
+                    f"field {path!r} cannot be used in a domain: {current_model}.{name} is computed and not searchable, "
+                    "so it would not filter anything; filter on a stored field instead (see fields_get, `store`)"
                 )
             if index < len(parts) - 1:
                 current_model = info.get("relation")

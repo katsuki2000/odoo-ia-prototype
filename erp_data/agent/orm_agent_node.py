@@ -44,7 +44,7 @@ from erp_data.agent.prompts import (
     build_orm_agent_messages,
     build_read_reminder_message,
 )
-from erp_data.tools.read_tools import SCHEMA_METHODS, active_company_name
+from erp_data.tools.read_tools import SCHEMA_METHODS, active_company_name, requester_identity
 
 logger = logging.getLogger(__name__)
 
@@ -81,7 +81,8 @@ def _run_react(
     tool_llm = _build_llm(temperature=0.0).bind_tools(tools)
     retry_llm = None
     messages = build_orm_agent_messages(
-        question, chat_history, query_plan=plan and format_query_plan(plan), company_name=active_company_name()
+        question, chat_history, query_plan=plan and format_query_plan(plan), company_name=active_company_name(),
+        requester=requester_identity(),
     )
     observations: List[Any] = []
     tool_names: List[str] = []

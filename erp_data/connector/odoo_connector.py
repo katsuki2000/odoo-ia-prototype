@@ -36,6 +36,8 @@ TECHNICAL_ONLY_MODELS = frozenset({
 FIELD_ATTRIBUTES = (
     "string", "type", "help", "relation", "selection", "required", "readonly", "store", "currency_field",
 )
+# `searchable` is requested for domain validation only, never shown to the model.
+FIELDS_GET_REQUEST_ATTRIBUTES = FIELD_ATTRIBUTES + ("searchable",)
 
 
 class OdooConnectorError(Exception):
@@ -253,5 +255,5 @@ class OdooConnector:
             model,
             "fields_get",
             [field_names] if field_names else [],
-            {"attributes": list(FIELD_ATTRIBUTES)},
+            {"attributes": list(FIELDS_GET_REQUEST_ATTRIBUTES)},
         )
