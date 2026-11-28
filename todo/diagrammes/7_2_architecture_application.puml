@@ -1,0 +1,59 @@
+@startuml 7_2_architecture_application
+left to right direction
+
+skinparam dpi 200
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam linetype polyline
+skinparam defaultFontName Arial
+skinparam defaultFontSize 16
+skinparam nodesep 30
+skinparam ranksep 110
+
+skinparam rectangle {
+  BackgroundColor #FFFFFF
+  BorderColor #333333
+  BorderThickness 1.2
+  FontColor #253E4A
+}
+skinparam package {
+  BackgroundColor #F4F9FC
+  BorderColor #333333
+  FontColor #253E4A
+  FontStyle bold
+}
+skinparam arrow {
+  Color #333333
+  FontSize 14
+  FontColor #253E4A
+}
+
+package "Serveur Odoo 17" as ODOOSRV {
+  rectangle "<img:logos/odoo.png{scale=0.25}>\nModule miro_ai\nInterface OWL" as ADDON
+  rectangle "Moteur ORM Odoo" as ODOO
+  rectangle "<img:logos/postgresql.png{scale=0.22}>\nPostgreSQL" as PG
+}
+
+package "Backend Python" as BACKEND {
+  rectangle "<img:logos/fastapi.png{scale=0.22}>\nAPI FastAPI" as API
+  rectangle "<img:logos/langgraph.png{scale=0.22}>\nOrchestrateur LangGraph" as GRAPH
+  rectangle "Branche documentaire" as RAG
+  rectangle "Branche système" as ERP
+  rectangle "<img:logos/chroma.png{scale=0.22}>\nChromaDB + BM25" as CHROMA
+}
+
+rectangle "<img:logos/ollama.png{scale=0.22}>\nOllama\n(LLM, embeddings)" as OLLAMA
+rectangle "<img:logos/googledrive.png{scale=0.22}>\nGoogle Drive" as DRIVE
+
+ADDON --> API : HTTP REST asynchrone\n+ JWT
+API --> GRAPH : exécution du graphe
+GRAPH --> RAG : mode documents
+GRAPH --> ERP : mode système
+RAG --> CHROMA : recherche hybride
+RAG --> DRIVE : ingestion
+RAG --> OLLAMA : embeddings,\ngénération
+ERP --> OLLAMA : génération,\nappels d'outils
+ERP --> ODOO : XML-RPC\n(lecture seule)
+ADDON --> ODOO : ORM
+ODOO --> PG : SQL
+@enduml

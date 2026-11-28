@@ -25,7 +25,7 @@ La branche documentaire utilise drive . Une réponse doit être fondée sur les 
 
 | Dependency | Version | Notes |
 |---|---|---|
-| **Python** | 3.11+ | Tested on Python 3.11.2 (Debian / Linux) |
+| **Python** | 3.11+ | Tested on Python 3.11.2 and 3.13.5 (Linux) |
 | **PostgreSQL** | 14+ | Database server for Odoo |
 | **Odoo 17 Community** | 17.0 | Source install at `~/odoo-17.0` |
 | **Git** | any | Version control |

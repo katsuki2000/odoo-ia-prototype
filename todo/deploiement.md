@@ -42,7 +42,7 @@ Ordre des etapes : 1 AWS, 2 Azure, 3 DNS, 4 systeme, 5 tunnel, 6 code, 7 Postgre
 
 ## 2. VM Azure
 
-1. Creer la VM : Debian 12 (Python 3.11, comme le poste de dev), 8 Go de RAM conseilles pour Odoo + PostgreSQL + API + ChromaDB, 64 Go de disque. Les tailles et regions autorisees dependent de l'abonnement etudiant : verifier dans le portail avant de creer.
+1. Creer la VM : Debian 12 (Python 3.11, minimum supporte par le projet), 8 Go de RAM conseilles pour Odoo + PostgreSQL + API + ChromaDB, 64 Go de disque. Les tailles et regions autorisees dependent de l'abonnement etudiant : verifier dans le portail avant de creer.
 2. Authentification SSH par cle uniquement.
 3. Passer l'adresse IP publique en statique (sinon elle change quand la VM est desallouee et le DNS ne pointe plus au bon endroit).
 4. Groupe de securite reseau (NSG) : entrant 80 et 443 depuis Internet, 22 depuis ton IP.

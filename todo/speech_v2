@@ -1,0 +1,162 @@
+SPEECH DE SOUTENANCE - version réécrite d'après le mémoire (MASTER_ENI_maha.docx)
+Durée visée : environ 12 minutes. Les chiffres viennent du mémoire (chapitres 3, 5, 6, 7 et 9).
+
+---
+
+### Diapositive 1 : Page de titre
+* **Visuel** : couverture du mémoire. Logos Université de Fianarantsoa, ENI, MIRO K.E. Titre : CONCEPTION, RÉALISATION ET INTÉGRATION D'UNE INTELLIGENCE ARTIFICIELLE PRIVÉE SUR ODOO 17. Mention Intelligence Artificielle, parcours Gouvernance et Ingénierie de Données (GID). Candidat : Monsieur RAILALA Mahalahatse. Jury : Président M. RALAIVAO Jean Christian ; Examinateur M. RANDRIAMIARISON Zilga Heritiana ; Rapporteurs Mme RAKOTOASIMBAHOAKA Antsa Cyprienna et M. TAHINJANAHARY Maminirina. 24 novembre 2026.
+* **Speech** :
+  > « Merci, Monsieur le Président du jury, de me donner la parole.
+  > Monsieur le Président du jury, Monsieur l'Examinateur, Madame et Monsieur les Rapporteurs, Monsieur le représentant de la société MIRO K.E., honorable assistance, bonjour.
+  > J'ai l'honneur de vous présenter aujourd'hui le travail réalisé pour l'obtention du diplôme de Master professionnel en Intelligence Artificielle, parcours Gouvernance et Ingénierie de Données, intitulé : Conception, réalisation et intégration d'une intelligence artificielle privée sur Odoo 17. »
+
+---
+
+### Diapositive 2 : Remerciements
+* **Visuel** : REMERCIEMENTS (liste des personnes).
+* **Speech** :
+  > « Mon premier mot est un mot de remerciement envers le Seigneur Dieu.
+  > Avant d'entrer dans le vif du sujet, je tiens à remercier toutes les personnes qui ont contribué à ce travail :
+  > Monsieur le Professeur HAJALALAINA Aimé Richard, Président de l'Université de Fianarantsoa, grâce à qui j'ai pu poursuivre mes études dans ce cursus ;
+  > Monsieur le Professeur MAHATODY Thomas, Directeur de l'École Nationale d'Informatique, pour les connaissances acquises durant la formation ;
+  > Monsieur RAKOTONDRATSIMA Christian, Directeur de MIRO K.E., pour son accueil et l'expérience professionnelle enrichissante qu'il m'a offerte ;
+  > Monsieur DIMBISOA William, Responsable de la mention Intelligence Artificielle, dont les orientations ont été déterminantes ;
+  > Madame RAKOTOASIMBAHOAKA Antsa Cyprienna, Responsable du parcours GID, qui malgré ses lourdes tâches a accepté de diriger ce travail ;
+  > Monsieur TAHINJANAHARY Maminirina, mon encadreur professionnel, ainsi que toute l'équipe de MIRO K.E. ;
+  > Les membres du jury, pour le temps accordé à l'évaluation de ce mémoire ;
+  > Tout le personnel enseignant et administratif de l'ENI ;
+  > Et enfin mes parents et ma famille, pour leur soutien moral et financier. »
+
+---
+
+### Diapositive 3 : Problématique
+* **Visuel** :
+  * Constat : connaissances dispersées dans des documents ; accès complexe aux données de l'ERP.
+  * Risques des LLM publics : fuite de données, réponses fausses ou non sourcées, droits d'accès contournés.
+  * Question centrale : comment permettre aux utilisateurs d'Odoo 17 d'interroger en langage naturel la documentation et les données de leur entreprise, en préservant la confidentialité, en respectant les droits d'accès et avec des réponses traçables et vérifiables, sans transmettre les données à un fournisseur externe d'IA ?
+* **Speech** :
+  > « Odoo concentre les données de gestion de l'entreprise : ventes, achats, stocks, comptabilité. À côté, l'entreprise possède ses documents internes : procédures, politiques, manuels. Pour retrouver une information précise, l'utilisateur doit naviguer entre plusieurs modules et recouper lui-même les sources.
+  > Les grands modèles de langage permettent aujourd'hui de poser des questions en langage naturel. Mais utiliser un service cloud public pose un problème : les informations financières, commerciales ou RH quittent l'entreprise, ce qui soulève des questions de conformité, notamment avec la loi malgache 2014-038 et le RGPD. Et une réponse fausse sur un montant ou un stock peut avoir des conséquences réelles.
+  > Notre problématique est donc la suivante : comment permettre aux utilisateurs d'Odoo 17 d'interroger la documentation et les données de leur entreprise, en préservant la confidentialité, en respectant leurs droits d'accès et en fournissant des réponses traçables et vérifiables, sans transmettre les données à un fournisseur externe d'intelligence artificielle ? »
+
+---
+
+### Diapositive 4 : Plan de l'exposé
+* **Visuel** : 1. ENI et organisme d'accueil ; 2. Description du projet et démarche Scrum ; 3. Choix technologiques ; 4. Conception globale et modèle du domaine ; 5. Architecture ; 6. Démonstration ; 7. Évaluation ; 8. Conclusion et perspectives.
+* **Speech** :
+  > « Mon exposé suivra ce plan : je commencerai par présenter l'ENI et MIRO K.E., puis le projet et sa démarche Scrum. Je justifierai ensuite les choix technologiques, avant de présenter la conception et l'architecture du système. Une démonstration suivra, puis l'évaluation des résultats, et enfin la conclusion et les perspectives. »
+
+---
+
+### Diapositive 5 : Présentation de l'ENI
+* **Visuel** : ENI, Université de Fianarantsoa. Décret n° 83-185 du 24 mai 1983. 3 mentions, 7 parcours. Plus de 400 entreprises partenaires pour les stages.
+* **Speech** :
+  > « L'École Nationale d'Informatique est un établissement de l'Université de Fianarantsoa, créé par le décret du 24 mai 1983. Elle a plus de quarante ans d'expérience dans la formation de techniciens et d'ingénieurs informaticiens. Aujourd'hui, elle propose trois mentions et sept parcours : Informatique, Expertise Digitale et, depuis 2023, la mention Intelligence Artificielle, avec ses deux parcours, Gouvernance et Ingénierie de Données, dont je suis issu, et Objets connectés et Cybersécurité.
+  > Grâce aux stages, l'école est en relation avec plus de quatre cents entreprises et organismes, ce qui garantit une formation proche des besoins du marché. C'est dans ce cadre que mon stage de fin d'études a été réalisé au sein de MIRO K.E. »
+
+---
+
+### Diapositive 6 : Présentation de l'organisme d'accueil
+* **Visuel** : MIRO K.E. (MIRO Knowledge Engineering). Implantations : Ambohidratrimo (Madagascar) et Dubaï. Silver Partner Odoo. Valeurs : clarté, simplicité, qualité, fiabilité, équité, solidité.
+* **Speech** :
+  > « MIRO K.E., ou MIRO Knowledge Engineering, est une société spécialisée dans les systèmes et solutions pour les entreprises et les organisations publiques ou privées. Elle est implantée à Ambohidratrimo, à Madagascar, et à Dubaï, où se trouvent ses principaux clients. Elle propose des solutions clés en main, et elle est Silver Partner d'Odoo, c'est-à-dire un partenaire reconnu pour la mise en œuvre de projets Odoo.
+  > Ses valeurs sont la clarté, la simplicité, la qualité, la fiabilité, l'équité et la solidité. Elle cherche notamment à réduire pour ses clients le coût total de possession. Le projet que je présente répond à une demande de sa direction technique. »
+
+---
+
+### Diapositive 7 : Description du projet (MIRO AI)
+* **Visuel** : MIRO AI, assistant intégré à Odoo 17. Deux modes exclusifs : Documents et Système. Inférence sur serveur privé. Droits d'accès Odoo respectés. 5 objectifs spécifiques.
+* **Speech** :
+  > « Le projet s'appelle MIRO AI. Son objectif est de concevoir, développer et intégrer dans Odoo 17 un assistant conversationnel privé, qui permet d'interroger en langage naturel la documentation interne et les données de gestion, tout en respectant les droits d'accès et la confidentialité.
+  > Il se décline en cinq objectifs : intégrer l'assistant dans l'interface web d'Odoo ; exploiter les documents internes grâce à une recherche hybride, avec des références aux sources ; interroger les données de l'ERP par un agent en lecture seule ; orchestrer et vérifier les réponses dans un backend dédié ; enfin sécuriser les échanges et conserver l'historique.
+  > Une règle de gestion structure l'ensemble : chaque question est traitée selon un mode exclusif, soit Documents, soit Système, afin de ne jamais mélanger les sources. »
+
+---
+
+### Diapositive 8 : Méthode utilisée (Scrum)
+* **Visuel** : Scrum. Product Owner : maître de stage. Scrum Master et développeur : le stagiaire. 20 user stories, 5 releases, 10 sprints de deux semaines. R1 : étude des modèles, matériel, environnement d'inférence privé. R2 : corpus documentaire et pipeline RAG. R3 : agent ERP en lecture seule et API backend. R4 : module Odoo, interface OWL, historique personnel. R5 : fiabilité, évaluation de la qualité, documentation.
+* **Speech** :
+  > « Le projet a été conduit avec la méthode agile Scrum, adaptée à un stage où je suis seul développeur. Mon maître de stage était Product Owner : il exprimait les besoins et priorisait le backlog. J'assumais les rôles de Scrum Master et de développeur, et chaque sprint se terminait par une revue avec démonstration.
+  > Les besoins ont été traduits en vingt user stories, classées par la méthode MoSCoW et estimées en points d'effort. Après une phase de cadrage, le travail a été organisé en dix sprints de deux semaines, répartis en cinq releases : l'étude des modèles et de l'environnement d'inférence privé ; le corpus documentaire et le pipeline RAG ; l'agent ERP et l'API backend ; le module Odoo avec l'interface OWL et l'historique personnel ; enfin la fiabilité, l'évaluation de la qualité et la documentation. »
+
+---
+
+### Diapositive 9 : Justification des choix technologiques
+* **Visuel** : tableau. OWL 2.0 (natif Odoo). FastAPI / Uvicorn (asynchrone). LangGraph (graphe déterministe, boucle ReAct). Recherche hybride : BGE-M3 + BM25 + RRF (k = 60, poids 0,7 / 0,3). Gemma 4 26B via Ollama, serveur d'inférence privé. Choix du RAG plutôt que du fine-tuning.
+* **Speech** :
+  > « Premier choix de fond : nous n'avons pas entraîné ni affiné un modèle. L'affinage figerait une connaissance qui devient obsolète à chaque mise à jour, ne permettrait pas de citer les sources et ne respecterait pas les droits propres à chaque utilisateur. Nous avons retenu la génération augmentée par récupération, ou RAG, pour les documents, et des outils typés en lecture seule pour les données de l'ERP.
+  > Côté interface, OWL 2.0 est le framework natif d'Odoo 17. Côté backend, FastAPI traite les requêtes de façon asynchrone, et LangGraph orchestre le traitement sous forme de graphe d'étapes, avec une boucle ReAct pour l'agent.
+  > Le moteur documentaire combine les embeddings BGE-M3 et la recherche lexicale BM25, fusionnés par Reciprocal Rank Fusion. Enfin, nous avons mesuré huit configurations de modèles de langage. Gemma 4 26B est le seul à dépasser le seuil de 90 % sur les deux branches, documentaire et ERP. Il est servi par Ollama sur un serveur d'inférence privé. »
+
+---
+
+### Diapositive 10 : Conception globale, cas d'utilisation (Figure 5)
+* **Visuel** : diagramme de cas d'utilisation. Acteurs : Utilisateur, Administrateur, Odoo 17. « Poser une question » inclut « Choisir la source ». « Consulter les documents » et « Interroger le système » l'étendent. Administrateur : configurer l'assistant, consulter l'état du service et de l'indexation.
+* **Speech** :
+  > « Le diagramme de cas d'utilisation fait intervenir trois acteurs. L'utilisateur, collaborateur ou gestionnaire, pose des questions, consulte les sources des réponses et son historique personnel. L'administrateur configure l'assistant et suit l'état du service et de l'indexation documentaire. Enfin, Odoo 17 est un acteur secondaire : il fournit l'identité de l'utilisateur et sa société active, et applique ses contrôles d'accès natifs.
+  > L'authentification préalable sur Odoo est une précondition commune. Le cas « Poser une question » inclut toujours le choix de la source : en mode Documents, on recherche dans le corpus ; en mode Système, on interroge les données de l'ERP. »
+
+---
+
+### Diapositive 11 : Modèle du domaine (Figure 6)
+* **Visuel** : les 13 classes. Utilisateur, Société, Demande, SessionConversation, HistoriqueÉchange, ParamètresMIROAI. CorpusDocumentaire, Document, SourceDocumentaire. ObservationORM, Preuve. RéponseAssistant, RapportVérification.
+* **Speech** :
+  > « Le modèle du domaine compte treize classes, issues des dix règles de gestion. Du côté des consultations : l'Utilisateur, la Société active qui délimite les données accessibles, la Demande, la SessionConversation, l'HistoriqueÉchange, c'est-à-dire l'historique personnel, isolé par utilisateur, et les ParamètresMIROAI.
+  > Pour les documents : le CorpusDocumentaire, ses Documents, et les SourcesDocumentaires, passages précis qui justifient une réponse. Pour l'ERP : l'ObservationORM, une lecture effectuée sur Odoo, et la Preuve qui en découle.
+  > Enfin, la RéponseAssistant s'appuie sur ces sources ou ces preuves et fait l'objet d'un RapportVérification. Chaque réponse est ainsi traçable. »
+
+---
+
+### Diapositive 12 : Architecture du système (Figure 7.2)
+* **Visuel** : client OWL dans Odoo, contrôleur Odoo, HTTP REST + JWT, API FastAPI, orchestrateur LangGraph, branches document_rag (ChromaDB + BM25, Google Drive) et erp_data (agent ReAct, XML-RPC), Ollama, vérification, PostgreSQL.
+* **Speech** :
+  > « L'architecture est découplée. Le navigateur n'appelle jamais directement le backend : l'interface OWL envoie la question au contrôleur Odoo, qui la relaie en HTTP REST à un backend FastAPI, avec un jeton JWT signé en HMAC-SHA256, contenant l'identité de l'utilisateur, sa société active et ses groupes.
+  > La soumission crée une tâche et renvoie immédiatement un identifiant, avec le code HTTP 202. L'interface interroge ensuite l'avancement jusqu'à la réponse, ce qui évite de bloquer les workers d'Odoo.
+  > L'orchestrateur LangGraph oriente la demande vers la branche documentaire ou vers l'agent ERP. L'agent lit les données par XML-RPC, sous l'identité de l'utilisateur, jamais avec un compte administrateur. La réponse est contrôlée par un nœud de vérification déterministe, puis renvoyée à Odoo, qui la journalise dans PostgreSQL. L'inférence est assurée par Ollama sur un serveur privé, sans aucun repli vers un fournisseur cloud. »
+
+---
+
+### Diapositive 13 : Démonstration
+* **Visuel** : captures ou démonstration en direct. Scénario 1, Documents. Scénario 2, Système Odoo. Scénario 3, historique personnel.
+* **Speech** :
+  > « Passons à la démonstration. Tous les documents du corpus sont fictifs : on illustre donc le mécanisme, pas le contenu réel des procédures de l'entreprise.
+  > En mode Documents, je pose une question sur une procédure interne : l'assistant retrouve les passages pertinents, rédige une réponse et cite ses sources.
+  > Je bascule ensuite en mode Système et je pose une question chiffrée sur les données d'Odoo, par exemple un nombre d'enregistrements ou un montant : l'agent découvre les modèles et les champs, lit les données en lecture seule sous mes droits, et affiche le résultat.
+  > Enfin, je consulte mon historique personnel, qui ne contient que mes propres échanges. »
+
+---
+
+### Diapositive 14 : Évaluation et validation
+* **Visuel** :
+  * Tests : 675 tests automatisés réussis (hors intégration, 4 novembre 2026).
+  * Banc documentaire : 20 questions x 3 passes. Faits 100 %, sources citées 100 %, abstention correcte sur les 2 questions sans réponse. Recherche : source attendue dans les 5 premiers résultats pour 8 questions sur 10, en 580 ms.
+  * Agent ERP : 15 questions x 3 passes, 98 % des faits, 18 s au médian. Banc indépendant de 100 questions (89 applicables) : 90 %, 29,6 s en moyenne.
+  * Limites : bancs de développement, corpus fictif, droits d'un utilisateur restreint non évalués.
+* **Speech** :
+  > « Pour évaluer le système, nous avons distingué les tests logiciels de la qualité des réponses. Côté logiciel, 675 tests automatisés passent avec succès, hors tests d'intégration.
+  > Pour la qualité, trois bancs de questions ont servi de référence. Sur le banc documentaire, vingt questions posées trois fois, Gemma 4 26B restitue 100 % des faits attendus, cite la bonne source dans 100 % des cas et s'abstient correctement sur les deux questions dont la réponse n'est pas dans les documents. La recherche seule place une source attendue parmi les cinq premiers résultats pour huit questions sur dix, en 580 millisecondes.
+  > Pour l'agent ERP, sur quinze questions chiffrées posées trois fois, le modèle retrouve 98 % des faits attendus, avec un délai médian de 18 secondes. Sur un banc de cent questions rédigées à l'aveugle par un auteur indépendant, dont quatre-vingt-neuf étaient applicables, il retrouve en moyenne 90 % des faits.
+  > Ces résultats doivent être lus avec prudence. Les bancs ont servi à corriger le système et le banc documentaire est saturé. Le respect des droits d'un utilisateur restreint et l'usage par de vrais utilisateurs n'ont pas encore été évalués. Le délai de l'agent ERP reste la principale limite d'usage. »
+
+---
+
+### Diapositive 15 : Conclusion et perspectives
+* **Visuel** :
+  * Bilan : preuve de concept d'un assistant privé intégré à Odoo 17 ; deux modes exclusifs ; réponses tracées ; identité de l'utilisateur transmise ; inférence sur serveur privé.
+  * Perspectives : installation locale chez MIRO K.E. ; agent Code Intelligence ; serveur MCP ; corpus et index intégrés à l'ERP ; isolation multi-client ; Odoo 18 à 20 ; test de charge ; import de fichiers.
+* **Speech** :
+  > « En conclusion, ce travail démontre la faisabilité d'un assistant conversationnel privé intégré à Odoo 17. Il recherche dans les documents et interroge les données de l'ERP, assure la traçabilité des réponses et tient compte de l'identité du demandeur, sans recourir à un fournisseur externe d'intelligence artificielle. Il s'agit d'une preuve de concept : il reste des améliorations à apporter avant une mise en production.
+  > Les perspectives sont les suivantes. D'abord, passer du serveur d'inférence privé sur AWS à une installation entièrement locale chez MIRO K.E. Ensuite, intégrer l'agent Code Intelligence, déjà développé mais pas encore intégré à la version livrée, et mettre en place un serveur MCP. Nous prévoyons aussi d'intégrer le corpus et son index à l'ERP pour mieux aligner la recherche sur les droits d'accès, d'isoler les données en environnement multi-client, d'adapter la solution aux versions 18 à 20 d'Odoo, de réaliser un test de charge et de permettre l'import de fichiers depuis l'interface. »
+
+---
+
+### Diapositive 16 : Clôture
+* **Visuel** : « Merci pour votre aimable attention ».
+* **Speech** :
+  > « Monsieur le Président du jury, Monsieur l'Examinateur, Madame et Monsieur les Rapporteurs, honorable assistance, c'est ainsi que prend fin ma présentation.
+  > Je vous remercie sincèrement pour votre aimable attention. Ce manuscrit est le travail d'un débutant : il se peut que des erreurs s'y soient glissées. Je reste à votre entière disposition pour répondre à vos questions et accueillir vos remarques. »
+
+---
+
+### Diapositive 17 : Retour à la première page
+* **Visuel** : page de couverture (pendant les questions).

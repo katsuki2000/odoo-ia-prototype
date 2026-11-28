@@ -26,3 +26,8 @@ commit ; sens toi libre, mais le nom du commit doit etre explicite
 pour les diagrammes, mets le code (par ex puml) dans le dossier diagramme avant de les generer dans le doc
 
 RESPECte la separation et la structuration des dossiers, supprimer test par exemple ne devrait pas avoir un impact sur 
+
+pour la redac, suis le canevas, inspire toi des autres memoires dans todo, evite les redondances
+
+
+à mettre dans slide /speech: remerciements, presentation ENI, presentation société, problematique, plan, description du projet, parler de la justification des outils et methode, use case diag, mod sys/concep glob, architecture du sytème, demonstration, evaluation, conclusion, merci pour votre aimable attention 
