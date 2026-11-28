@@ -2,8 +2,9 @@
 
 from config.settings import RAG_TOP_K
 from document_rag.retrieval.search import quick_retrieve
+from core.graph.standalone_question import standalone_question
 from core.schemas import QueryRoute
-from core.state import RAGState
+from core.state import RAGState, standalone_of
 
 _TITLE_BRACKETS = str.maketrans('[]', '()')
 
@@ -12,8 +13,12 @@ def answered_by_documents(state: RAGState) -> bool:
     return state.get('source_mode') == QueryRoute.DOCUMENTARY.value
 
 
+def contextualize(state: RAGState) -> dict:
+    return {'standalone_question': standalone_question(state['question'], state.get('chat_history', []))}
+
+
 def retrieve(state: RAGState) -> dict:
-    return {'retrieved_chunks': quick_retrieve(state['question'], top_k=RAG_TOP_K)}
+    return {'retrieved_chunks': quick_retrieve(standalone_of(state), top_k=RAG_TOP_K)}
 
 
 def sources_line(sources) -> str:

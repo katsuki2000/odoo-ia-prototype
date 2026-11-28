@@ -2,9 +2,12 @@ from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
 import pytest
+from langchain_core.messages import HumanMessage
 
+from config.settings import RAG_TOP_K
 from core.schemas import AssistantResponse, LLMResponse, SourceReference
-from core.graph.graph_nodes import format_output, retrieve
+from core.graph.graph import build_graph
+from core.graph.graph_nodes import contextualize, format_output, retrieve
 from core.messages import GENERATION_ERROR_ANSWER, NO_SOURCE_ANSWER
 from document_rag.generation.generate_node import generate, _parse_raw_json_answer
 from document_rag.generation.generate_helpers import verify_used_sources
@@ -124,3 +127,22 @@ def test_used_sources_deduplicate_same_document():
     result = verify_used_sources(['S1', 'S2'], alias_map)
     assert len(result) == 1
     assert result[0].snippet == 'Première section'
+
+
+def test_contextualize_stores_the_standalone_question():
+    history = [HumanMessage(content='Quel est le total du bon BC-2025-00142 ?')]
+    with patch('core.graph.graph_nodes.standalone_question', return_value='Tranche du BC-2025-00142 ?') as rewrite:
+        update = contextualize({'question': 'Et sa tranche ?', 'chat_history': history})
+    rewrite.assert_called_once_with('Et sa tranche ?', history)
+    assert update == {'standalone_question': 'Tranche du BC-2025-00142 ?'}
+
+
+def test_retrieve_searches_with_the_standalone_question():
+    state = {'question': 'Et sa tranche ?', 'standalone_question': 'Tranche du BC-2025-00142 ?'}
+    with patch('core.graph.graph_nodes.quick_retrieve', return_value=[]) as search:
+        retrieve(state)
+    search.assert_called_once_with('Tranche du BC-2025-00142 ?', top_k=RAG_TOP_K)
+
+
+def test_the_question_is_made_standalone_before_the_source_mode_branches():
+    assert ('__start__', 'contextualize') in {(edge.source, edge.target) for edge in build_graph().get_graph().edges}

@@ -19,7 +19,7 @@ from core.llm import invoke_llm
 from core.messages import LLM_UNAVAILABLE_ANSWER, NO_DATA_ANSWER, NO_READ_ANSWER
 from core.schemas import AssistantResponse, QueryRoute, SourceReference
 from core.session.reasoning_trace_logger import ReasoningTraceLogger, finish_branch, new_trace_id
-from core.state import RAGState
+from core.state import RAGState, standalone_of
 from erp_data.agent.orm_agent_helpers import (
     DOMAIN_QUERY_TOOLS,
     QueryPlan,
@@ -179,7 +179,7 @@ def _build_response(question: str, result: ReactResult) -> tuple[AssistantRespon
 def orm_agent_loop(state: RAGState) -> dict:
     """ERP data branch: answer a question by reading Odoo through the typed ORM tools."""
     start_time = time.time()
-    question = state["question"]
+    question = standalone_of(state)
     logger.info("Node [orm_agent_loop]: Starting ReAct loop for: %s", question)
 
     trace_logger = ReasoningTraceLogger()
@@ -192,7 +192,7 @@ def orm_agent_loop(state: RAGState) -> dict:
     response, extra_calls = _build_response(question, result)
 
     timing = finish_branch(
-        trace_logger, trace_id, QueryRoute.ERP_DATA.value, question, state, start_time,
+        trace_logger, trace_id, QueryRoute.ERP_DATA.value, state["question"], state, start_time,
         result.llm_calls + extra_calls, hops=result.hops, hop_cap=REACT_RECURSION_LIMIT,
     )
     return {

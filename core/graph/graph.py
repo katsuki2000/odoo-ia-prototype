@@ -13,7 +13,7 @@ from core.schemas import AssistantResponse, QueryRoute
 from core.state import RAGState
 from document_rag.generation.generate_node import generate
 from erp_data.agent.orm_agent_node import orm_agent_loop
-from core.graph.graph_nodes import retrieve, format_output
+from core.graph.graph_nodes import contextualize, retrieve, format_output
 from core.graph.verify_node import verify_answer
 from core.evidence import collect_and_clear_evidence, filter_disclosed_evidence, start_evidence_collection
 from erp_data.connector.odoo_context import request_identity
@@ -24,12 +24,14 @@ SOURCE_MODES = frozenset(route.value for route in QueryRoute)
 
 def build_graph() -> StateGraph:
     workflow = StateGraph(RAGState)
+    workflow.add_node('contextualize', contextualize)
     workflow.add_node('retrieve', retrieve)
     workflow.add_node('generate', generate)
     workflow.add_node('orm_agent_loop', orm_agent_loop)
     workflow.add_node('verify_answer', verify_answer)
     workflow.add_node('format_output', format_output)
-    workflow.add_conditional_edges(START, lambda state: state['source_mode'], {
+    workflow.add_edge(START, 'contextualize')
+    workflow.add_conditional_edges('contextualize', lambda state: state['source_mode'], {
         QueryRoute.DOCUMENTARY.value: 'retrieve',
         QueryRoute.ERP_DATA.value: 'orm_agent_loop',
     })

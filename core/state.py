@@ -9,6 +9,7 @@ from core.schemas import AssistantResponse
 
 class RAGState(TypedDict, total=False):
     question: str
+    standalone_question: str
     chat_history: list[BaseMessage]
     timing: dict
     retrieved_chunks: list[dict]
@@ -17,3 +18,7 @@ class RAGState(TypedDict, total=False):
     raw_tool_output: str | None
     source_mode: str
     language: str | None
+
+
+def standalone_of(state: RAGState) -> str:
+    return state.get('standalone_question') or state['question']

@@ -29,7 +29,7 @@ def test_query_graph_rejects_an_unknown_source_mode(source_mode):
 
 def test_graph_starts_on_the_branch_of_the_chosen_source():
     edges = build_graph().get_graph().edges
-    assert {edge.target for edge in edges if edge.source == "__start__"} == {"retrieve", "orm_agent_loop"}
+    assert {edge.target for edge in edges if edge.source == "contextualize"} == {"retrieve", "orm_agent_loop"}
 
 
 def test_the_graph_receives_the_route_as_a_plain_string():

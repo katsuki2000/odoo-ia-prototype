@@ -7,6 +7,8 @@ from types import ModuleType, SimpleNamespace as NS
 import unittest
 from unittest.mock import Mock, patch
 
+from core.state import standalone_of
+
 ROOT = Path(__file__).resolve().parents[1]
 LOGGER = logging.getLogger(__name__)
 
@@ -52,7 +54,8 @@ class VerificationTests(unittest.TestCase):
 class OwnershipAndRetirementTests(unittest.TestCase):
     def test_retrieval_is_delegated_to_its_owner_not_a_compatibility_patch(self):
         owned = Mock(return_value=[{'document': 'actual'}])
-        ns = load('core/graph/graph_nodes.py', {'retrieve'}, {'quick_retrieve': owned, 'RAG_TOP_K': 10})
+        ns = load('core/graph/graph_nodes.py', {'retrieve'}, {
+            'quick_retrieve': owned, 'RAG_TOP_K': 10, 'standalone_of': standalone_of})
         fake_graph = ModuleType('core.graph.graph')
         fake_graph.get_retriever = Mock(side_effect=AssertionError('compatibility target used'))
         with patch.dict('sys.modules', {fake_graph.__name__: fake_graph}):
