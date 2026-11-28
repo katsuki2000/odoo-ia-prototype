@@ -11,14 +11,14 @@ from core.llm import get_chat_llm
 def test_get_chat_llm_uses_configured_server():
     with patch("core.llm.LLM_BASE_URL", "http://127.0.0.1:8000/v1"), \
          patch("core.llm.LLM_MODEL", "meta-llama/Llama-3-8b-instruct"):
-        llm = get_chat_llm()
+        llm = get_chat_llm(temperature=0.0)
         assert "127.0.0.1:8000" in str(llm.openai_api_base)
         assert llm.model_name == "meta-llama/Llama-3-8b-instruct"
 
 
 def test_get_chat_llm_without_server_raises_instead_of_falling_back_to_openai():
     with patch("core.llm.LLM_BASE_URL", ""), pytest.raises(ValueError, match="No inference server configured"):
-        get_chat_llm()
+        get_chat_llm(temperature=0.0)
 
 
 def test_document_rag_generate_uses_configured_llm():
@@ -47,3 +47,8 @@ def test_health_check_v1_never_exposes_the_llm_endpoint():
         assert status["status"] == "ok"
         assert status["services"]["llm"] == "not checked"
         assert "localhost:11434" not in str(status)
+
+
+def test_get_chat_llm_requires_an_explicit_temperature():
+    with pytest.raises(TypeError):
+        get_chat_llm()

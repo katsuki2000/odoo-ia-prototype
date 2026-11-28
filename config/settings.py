@@ -22,9 +22,10 @@ _ollama_url = f'{OLLAMA_HOST}/v1' if OLLAMA_HOST else ''
 LLM_BASE_URL = _ollama_url
 LLM_MODEL = 'gemma4:26b'
 LLM_API_KEY = 'ollama'
-LLM_TEMPERATURE = 0.2
 # 'none' switches reasoning off on models that support it; None keeps the model default.
 RAG_REASONING_EFFORT = 'none'
+RAG_ANSWER_TEMPERATURE = 0.2
+STANDALONE_QUESTION_MAX_TOKENS = 128
 ERP_REASONING_EFFORT = None
 LLM_REQUEST_TIMEOUT_SECONDS = 90.0
 LLM_MAX_RETRIES = 1
@@ -120,6 +121,7 @@ OBSERVATION_PREVIEW_CHARS = 300
 # Diagnostic file of the agent's reasoning hops (question preview, tool arguments, result excerpts): on unless disabled.
 REASONING_TRACE_ENABLED = os.getenv('REASONING_TRACE_ENABLED', 'true').lower() == 'true'
 CHAT_HISTORY_MAX_MESSAGES = 10
+LOG_LEVEL = 'INFO'
 
 # ---------------------------------------------------------------------------
 # Guardrails

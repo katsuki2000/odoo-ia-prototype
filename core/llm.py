@@ -5,7 +5,6 @@ from config.settings import (
     LLM_MODEL,
     LLM_API_KEY,
     LLM_MAX_RETRIES,
-    LLM_TEMPERATURE,
     LLM_REQUEST_TIMEOUT_SECONDS,
     require_inference_server,
 )
@@ -13,7 +12,7 @@ from config.settings import (
 
 def get_chat_llm(
     *,
-    temperature: float = LLM_TEMPERATURE,
+    temperature: float,
     max_tokens: int | None = None,
     reasoning_effort: str | None = None,
 ):

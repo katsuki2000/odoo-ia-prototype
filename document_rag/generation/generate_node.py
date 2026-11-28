@@ -26,7 +26,7 @@ _build_llm = get_chat_llm
 
 
 def _build_answer_llm():
-    return _build_llm(temperature=0.3, max_tokens=settings.DOCUMENT_MAX_TOKENS,
+    return _build_llm(temperature=settings.RAG_ANSWER_TEMPERATURE, max_tokens=settings.DOCUMENT_MAX_TOKENS,
                       reasoning_effort=settings.RAG_REASONING_EFFORT)
 
 

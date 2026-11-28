@@ -11,7 +11,7 @@ from document_rag.generation import generate_node
 
 def request_payload(**kwargs):
     with patch("core.llm.LLM_BASE_URL", "http://127.0.0.1:11434/v1"):
-        llm = get_chat_llm(**kwargs)
+        llm = get_chat_llm(temperature=0.0, **kwargs)
     return llm._get_request_payload([HumanMessage(content="question")])
 
 
@@ -30,6 +30,7 @@ def test_the_documentary_answer_uses_the_rag_setting(monkeypatch):
     generate_node._build_answer_llm()
     assert seen["reasoning_effort"] == "none"
     assert seen["max_tokens"] == settings.DOCUMENT_MAX_TOKENS
+    assert seen["temperature"] == settings.RAG_ANSWER_TEMPERATURE
 
 
 def test_the_erp_agent_uses_the_erp_setting(monkeypatch):

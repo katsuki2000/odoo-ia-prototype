@@ -15,7 +15,7 @@ class BackendUnavailable(RuntimeError):
 def probe_llm() -> None:
     from core.llm import get_chat_llm
 
-    get_chat_llm(max_tokens=PROBE_MAX_TOKENS).invoke(PROBE_TEXT)
+    get_chat_llm(temperature=0, max_tokens=PROBE_MAX_TOKENS).invoke(PROBE_TEXT)
 
 
 def probe_embeddings() -> None:
