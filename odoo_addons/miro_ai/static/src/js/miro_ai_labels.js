@@ -2,13 +2,9 @@
 
 import { _t } from "@web/core/l10n/translation";
 
-// Translatable strings of the MIRO AI assistant.
-//
-// They live in their own module on purpose: Odoo extracts JavaScript terms with Babel, whose
-// tokenizer gives up at the regular-expression literals of the Markdown formatter
-// (miro_ai_markdown.js), so a _t() call placed in that module would silently miss the .pot file.
+// Kept apart on purpose: Odoo's Babel extraction fails on the regex literals of miro_ai_markdown.js and would miss _t() calls placed there.
 
-export const systrayInitialContent = () => _t("Hello! Ask me your question");
+export const systrayInitialContent = () => _t("Hello! Please ask a question");
 
 export const cancelledContent = () => _t("Question cancelled.");
 

@@ -1,8 +1,7 @@
 /** @odoo-module **/
 
 import { registry } from "@web/core/registry";
-import { Component, useState, useRef, onPatched, onMounted } from "@odoo/owl";
-import { markup } from "@odoo/owl";
+import { Component, useState, useRef, onPatched, onMounted, markup } from "@odoo/owl";
 import { useService } from "@web/core/utils/hooks";
 import { ConnectionAbortedError } from "@web/core/network/rpc_service";
 import {
@@ -20,21 +19,12 @@ import { formatMarkdown } from "@miro_ai/js/miro_ai_markdown";
 
 const POLL_INTERVAL_MS = 2000;
 
-/**
- * True when an rpc() promise was interrupted by promise.abort() (cf.
- * cancelRequest()) rather than by a real network
- * or server failure -- lets sendMessage() skip the generic error bubble
- * and notification for a cancellation the user asked for themselves.
- */
+/** True when the rpc was aborted by cancelRequest() rather than by a network or server failure. */
 function isRequestCancelled(error) {
     return error instanceof ConnectionAbortedError;
 }
 
-/**
- * Builds a chat message object with sensible defaults, so callers only need
- * to override what actually differs (avoids repeating the same shape
- * everywhere a message is pushed).
- */
+/** Chat message with defaults; callers override only what differs. */
 function createMessage(id, sender, content, extra = {}) {
     return Object.assign({
         id,
@@ -49,11 +39,7 @@ function newSessionId() {
     return "systray_session_" + Date.now();
 }
 
-/**
- * Rebuilds an ordered message list from a backend conversation history
- * (list of question/answer turns) so a past session can be resumed like
- * a fresh chat.
- */
+/** Rebuilds the message list of a stored conversation so it can be resumed. */
 function buildMessagesFromHistory(history) {
     const messages = [];
     let nextId = 1;
@@ -66,10 +52,7 @@ function buildMessagesFromHistory(history) {
     return { messages, nextId };
 }
 
-/**
- * Formats an Odoo UTC "create_date" ISO string (naive, no timezone suffix)
- * for display in the user's local time.
- */
+/** Displays an Odoo UTC date (naive ISO string) in the user's local time. */
 function formatSessionDate(isoString) {
     if (!isoString) return "";
     try {
@@ -80,16 +63,7 @@ function formatSessionDate(isoString) {
     }
 }
 
-/**
- * Reads the Odoo backend header's actual rendered background color
- * (whatever it resolves to: default brand purple, a custom per-company
- * theme color, a future theme module override, etc.) and exposes it as
- * a CSS custom property on the document root, so MIRO AI's send button
- * and user-message bubbles can match it via var(--miro-brand-color, ...)
- * instead of a color hardcoded here that would drift from the real theme.
- * Read once at mount time (cf. onMounted) --
- * does not track live theme/company changes mid-session.
- */
+/** Exposes the navbar background as --miro-brand-color so the send button and bubbles follow the theme (read once at mount). */
 function applyBrandColorFromHeader() {
     const navbar = document.querySelector(".o_main_navbar");
     if (!navbar) {
@@ -102,10 +76,7 @@ function applyBrandColorFromHeader() {
 }
 
 
-/**
- * Systray Navbar Menu Item Component.
- * Embedded in the top navbar; toggles a floating quick-chat drawer.
- */
+/** Navbar item that toggles the chat drawer. */
 export class MiroAiSystray extends Component {
     static template = "miro_ai.SystrayItem";
 
@@ -158,10 +129,7 @@ export class MiroAiSystray extends Component {
         return verifyLinkLabel(msg.verifyLink.label);
     }
 
-    /**
-     * Opens in Odoo the list the agent read, under the rights of the current user.
-     * The model and domain come from the backend evidence (never from the answer text).
-     */
+    /** Opens in Odoo the list the agent read, under the user's rights; model and domain come from the backend evidence, not the answer text. */
     openVerifyLink(link) {
         this.action.doAction({
             type: "ir.actions.act_window",
@@ -250,11 +218,7 @@ export class MiroAiSystray extends Component {
         }
     }
 
-    /**
-     * Stops waiting for the answer (cf. rpc_service.js promise.abort()).
-     * Only unblocks the UI client-side -- the backend keeps computing the
-     * answer until its result expires, this is not a true kill-switch.
-     */
+    /** Stops waiting for the answer; the backend keeps computing, so this is not a kill switch. */
     cancelRequest() {
         this.cancelled = true;
         if (this.pendingRequest && typeof this.pendingRequest.abort === "function") {
@@ -262,9 +226,7 @@ export class MiroAiSystray extends Component {
         }
     }
 
-    /**
-     * Submits the question, then polls /miro_ai/ask_result until the answer is ready.
-     */
+    /** Submits the question, then polls /miro_ai/ask_result until the answer is ready. */
     async askAndWait(rpcPayload) {
         this.cancelled = false;
         this.pendingRequest = this.rpc("/miro_ai/ask", rpcPayload);

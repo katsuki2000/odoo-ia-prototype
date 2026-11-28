@@ -1,9 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <templates xml:space="preserve">
 
-    <!-- ===================================================================== -->
-    <!-- Navbar Systray Toggle & Floating Drawer Template                      -->
-    <!-- ===================================================================== -->
     <t t-name="miro_ai.SystrayItem">
         <div class="o_nav_entry miro-systray-container d-flex align-items-center">
             <!-- Systray Navbar Button -->
@@ -84,7 +81,7 @@
                         </button>
                         <button type="button" t-attf-class="btn btn-sm miro-source-btn #{state.source === 'system' ? 'active' : ''}"
                                 t-on-click="() => this.selectSource('system')"
-                                title="Investigate the system's data and code">
+                                title="Investigate the system's data">
                             <i class="fa fa-cogs"/> From the system
                         </button>
                     </div>

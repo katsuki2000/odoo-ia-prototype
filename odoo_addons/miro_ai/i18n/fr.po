@@ -24,23 +24,6 @@ msgid "%s exchange(s)"
 msgstr "%s échange(s)"
 
 #. module: miro_ai
-#. odoo-javascript
-#: code:addons/miro_ai/static/src/js/miro_ai_labels.js:0
-#, python-format
-msgid "Check in Odoo: %s"
-msgstr "Vérifier dans Odoo : %s"
-
-#. module: miro_ai
-#: model:ir.actions.act_window,name:miro_ai.action_miro_ai_log
-msgid "AI Request Log"
-msgstr "Journal des requêtes IA"
-
-#. module: miro_ai
-#: model_terms:ir.ui.view,arch_db:miro_ai.view_miro_ai_log_form
-msgid "AI answer (HTML / formatted)"
-msgstr "Réponse de l'IA (HTML / formatée)"
-
-#. module: miro_ai
 #: model:ir.model.fields,field_description:miro_ai.field_miro_ai_settings__api_token
 msgid "API secret token (JWT secret)"
 msgstr "Jeton secret API (secret JWT)"
@@ -61,39 +44,13 @@ msgstr "Analyse en cours..."
 #. odoo-javascript
 #: code:addons/miro_ai/static/src/xml/miro_ai_assistant.xml:0
 #, python-format
-msgid "Answer from the system's data and code"
-msgstr "Répondre à partir des données et du code du système"
-
-#. module: miro_ai
-#. odoo-javascript
-#: code:addons/miro_ai/static/src/xml/miro_ai_assistant.xml:0
-#, python-format
-msgid "Answer only from the internal documentation"
-msgstr "Répondre uniquement à partir de la documentation interne"
-
-#. module: miro_ai
-#: model_terms:ir.actions.act_window,help:miro_ai.action_miro_ai_log
-msgid ""
-"Ask a question from the MIRO AI assistant to see the history and audit "
-"metrics appear here."
-msgstr "Posez une question depuis l'assistant MIRO AI pour voir apparaître ici l'historique et les métriques d'audit."
-
-#. module: miro_ai
-#: model_terms:ir.ui.view,arch_db:miro_ai.view_miro_ai_log_search
-msgid "Archived"
-msgstr "Archivé"
-
-#. module: miro_ai
-#. odoo-javascript
-#: code:addons/miro_ai/static/src/xml/miro_ai_assistant.xml:0
-#, python-format
 msgid "Ask a question..."
 msgstr "Posez une question..."
 
 #. module: miro_ai
 #: model:res.groups,comment:miro_ai.group_miro_ai_admin
-msgid "Can configure the API and view all logs."
-msgstr "Peut configurer l'API et consulter tous les journaux."
+msgid "Can configure the API."
+msgstr "Peut configurer l'API."
 
 #. module: miro_ai
 #. odoo-javascript
@@ -103,13 +60,11 @@ msgid "Cancel the current question"
 msgstr "Annuler la question en cours"
 
 #. module: miro_ai
-#. odoo-python
-#: code:addons/miro_ai/controllers/main.py:0
+#. odoo-javascript
+#: code:addons/miro_ai/static/src/js/miro_ai_labels.js:0
 #, python-format
-msgid ""
-"The assistant is temporarily unavailable. Please try again in a moment; if "
-"the problem persists, contact the administrator."
-msgstr "L'assistant est momentanément indisponible. Réessayez dans un instant ; si le problème persiste, contactez l'administrateur."
+msgid "Check in Odoo: %s"
+msgstr "Vérifier dans Odoo : %s"
 
 #. module: miro_ai
 #. odoo-javascript
@@ -120,7 +75,6 @@ msgstr "Fermer"
 
 #. module: miro_ai
 #: model:ir.model.fields,field_description:miro_ai.field_miro_ai_log__company_id
-#: model_terms:ir.ui.view,arch_db:miro_ai.view_miro_ai_log_search
 msgid "Company"
 msgstr "Société"
 
@@ -140,6 +94,15 @@ msgid "Configuration name..."
 msgstr "Nom de la configuration..."
 
 #. module: miro_ai
+#. odoo-javascript
+#: code:addons/miro_ai/static/src/xml/miro_ai_assistant.xml:0
+#, python-format
+msgid ""
+"Conversations are deleted automatically after the retention period set by "
+"your administrator."
+msgstr "Les conversations sont supprimées automatiquement après la durée de conservation définie par votre administrateur."
+
+#. module: miro_ai
 #: model:ir.model.fields,field_description:miro_ai.field_miro_ai_log__create_uid
 #: model:ir.model.fields,field_description:miro_ai.field_miro_ai_settings__create_uid
 msgid "Created by"
@@ -157,21 +120,15 @@ msgid "Credentials & API connection"
 msgstr "Identifiants & connexion API"
 
 #. module: miro_ai
-#: model_terms:ir.ui.view,arch_db:miro_ai.view_miro_ai_log_search
-#: model_terms:ir.ui.view,arch_db:miro_ai.view_miro_ai_log_tree
-msgid "Date"
-msgstr "Date"
+#: model_terms:ir.ui.view,arch_db:miro_ai.view_miro_ai_settings_form
+msgid "Data retention"
+msgstr "Conservation des données"
 
 #. module: miro_ai
 #: model:ir.model.fields,field_description:miro_ai.field_miro_ai_log__display_name
 #: model:ir.model.fields,field_description:miro_ai.field_miro_ai_settings__display_name
 msgid "Display Name"
 msgstr "Nom affiché"
-
-#. module: miro_ai
-#: model_terms:ir.ui.view,arch_db:miro_ai.view_miro_ai_log_tree
-msgid "Duration (ms)"
-msgstr "Durée (ms)"
 
 #. module: miro_ai
 #: model:ir.model.fields.selection,name:miro_ai.selection__miro_ai_log__state__error
@@ -184,11 +141,6 @@ msgstr "Erreur"
 #, python-format
 msgid "Error communicating with the MIRO AI assistant."
 msgstr "Erreur de communication avec l'assistant MIRO AI."
-
-#. module: miro_ai
-#: model_terms:ir.ui.view,arch_db:miro_ai.view_miro_ai_log_search
-msgid "Errors"
-msgstr "Erreurs"
 
 #. module: miro_ai
 #. odoo-javascript
@@ -210,16 +162,11 @@ msgid "Generated answer"
 msgstr "Réponse générée"
 
 #. module: miro_ai
-#: model_terms:ir.ui.view,arch_db:miro_ai.view_miro_ai_log_search
-msgid "Group by"
-msgstr "Regrouper par"
-
-#. module: miro_ai
 #. odoo-javascript
 #: code:addons/miro_ai/static/src/js/miro_ai_labels.js:0
 #, python-format
-msgid "Hello! Ask me your question"
-msgstr "Bonjour ! Posez votre question"
+msgid "Hello! Please ask a question"
+msgstr "Bonjour ! Veuillez poser votre question"
 
 #. module: miro_ai
 #. odoo-javascript
@@ -233,6 +180,13 @@ msgstr "Historique"
 #: model:ir.model.fields,field_description:miro_ai.field_miro_ai_settings__id
 msgid "ID"
 msgstr "ID"
+
+#. module: miro_ai
+#. odoo-javascript
+#: code:addons/miro_ai/static/src/xml/miro_ai_assistant.xml:0
+#, python-format
+msgid "Investigate the system's data"
+msgstr "Interroger les données du système"
 
 #. module: miro_ai
 #: model:ir.model.fields,field_description:miro_ai.field_miro_ai_log__write_uid
@@ -252,6 +206,11 @@ msgstr "Dernière mise à jour le"
 #, python-format
 msgid "Loading..."
 msgstr "Chargement..."
+
+#. module: miro_ai
+#: model:ir.model.fields,field_description:miro_ai.field_miro_ai_settings__log_retention_days
+msgid "Log retention (days)"
+msgstr "Conservation du journal (jours)"
 
 #. module: miro_ai
 #. odoo-javascript
@@ -285,18 +244,11 @@ msgid "MIRO AI Assistant"
 msgstr "Assistant MIRO AI"
 
 #. module: miro_ai
-#: model_terms:ir.ui.view,arch_db:miro_ai.view_miro_ai_log_form
-msgid "MIRO AI Request Detail"
-msgstr "Détail de la requête MIRO AI"
-
-#. module: miro_ai
-#: model_terms:ir.ui.view,arch_db:miro_ai.view_miro_ai_log_tree
-msgid "MIRO AI Request Log"
-msgstr "Journal des requêtes MIRO AI"
-
-#. module: miro_ai
+#. odoo-python
+#: code:addons/miro_ai/models/miro_ai_settings.py:0
 #: model:ir.actions.server,name:miro_ai.action_miro_ai_open_settings
 #: model_terms:ir.ui.view,arch_db:miro_ai.view_miro_ai_settings_form
+#, python-format
 msgid "MIRO AI Settings"
 msgstr "Paramètres MIRO AI"
 
@@ -308,14 +260,21 @@ msgid "MIRO AI connection error."
 msgstr "Erreur de connexion MIRO AI."
 
 #. module: miro_ai
-#: model:ir.ui.menu,name:miro_ai.menu_miro_ai_root
-msgid "MIRO Assistant"
-msgstr "Assistant MIRO"
+#. odoo-python
+#: code:addons/miro_ai/models/miro_ai_settings.py:0
+#, python-format
+msgid "MIRO AI has a single configuration: edit the existing one."
+msgstr "MIRO AI n'a qu'une seule configuration : modifiez celle qui existe."
 
 #. module: miro_ai
 #: model:ir.model.fields,field_description:miro_ai.field_miro_ai_settings__api_url
 msgid "MIRO API URL"
 msgstr "URL de l'API MIRO"
+
+#. module: miro_ai
+#: model:ir.ui.menu,name:miro_ai.menu_miro_ai_root
+msgid "MIRO Assistant"
+msgstr "Assistant MIRO"
 
 #. module: miro_ai
 #: model:ir.model.fields,help:miro_ai.field_miro_ai_log__answer
@@ -347,11 +306,6 @@ msgid "New conversation"
 msgstr "Nouvelle conversation"
 
 #. module: miro_ai
-#: model_terms:ir.actions.act_window,help:miro_ai.action_miro_ai_log
-msgid "No RAG request recorded in the log yet."
-msgstr "Aucune requête RAG enregistrée dans le journal."
-
-#. module: miro_ai
 #. odoo-javascript
 #: code:addons/miro_ai/static/src/xml/miro_ai_assistant.xml:0
 #, python-format
@@ -371,18 +325,14 @@ msgid "Please ask a question."
 msgstr "Veuillez poser une question."
 
 #. module: miro_ai
-#: model_terms:ir.ui.view,arch_db:miro_ai.view_miro_ai_log_form
-msgid "Question & Answer"
-msgstr "Question & Réponse"
-
-#. module: miro_ai
-#: model_terms:ir.ui.view,arch_db:miro_ai.view_miro_ai_log_search
-msgid "Question / Answer"
-msgstr "Question / Réponse"
+#. odoo-python
+#: code:addons/miro_ai/controllers/main.py:0
+#, python-format
+msgid "Please choose a source."
+msgstr "Veuillez choisir une source."
 
 #. module: miro_ai
 #: model:ir.model.fields,field_description:miro_ai.field_miro_ai_log__question
-#: model_terms:ir.ui.view,arch_db:miro_ai.view_miro_ai_log_form
 msgid "Question asked"
 msgstr "Question posée"
 
@@ -392,13 +342,6 @@ msgstr "Question posée"
 #, python-format
 msgid "Question cancelled."
 msgstr "Question annulée."
-
-#. module: miro_ai
-#. odoo-python
-#: code:addons/miro_ai/controllers/main.py:0
-#, python-format
-msgid "Please choose a source."
-msgstr "Veuillez choisir une source."
 
 #. module: miro_ai
 #: model:ir.model.fields,help:miro_ai.field_miro_ai_log__sources_text
@@ -411,9 +354,11 @@ msgid "Raw text of the question the user sent to the assistant."
 msgstr "Texte brut de la question envoyée par l'utilisateur à l'assistant."
 
 #. module: miro_ai
-#: model:ir.ui.menu,name:miro_ai.menu_miro_ai_log
-msgid "Request Log"
-msgstr "Journal des requêtes"
+#: model:ir.model.fields,help:miro_ai.field_miro_ai_settings__log_retention_days
+msgid ""
+"Requests older than this are deleted automatically every day, from the "
+"users' history."
+msgstr "Les requêtes plus anciennes sont supprimées automatiquement chaque jour, de l'historique des utilisateurs."
 
 #. module: miro_ai
 #: model:ir.model.fields,field_description:miro_ai.field_miro_ai_log__response_time_ms
@@ -422,20 +367,20 @@ msgstr "Temps de réponse (ms)"
 
 #. module: miro_ai
 #: model:ir.model.fields,help:miro_ai.field_miro_ai_settings__api_url
-msgid ""
-"Root address of the MIRO FastAPI server (e.g. http://127.0.0.1:8000)"
+msgid "Root address of the MIRO FastAPI server (e.g. http://127.0.0.1:8000)"
 msgstr "Adresse racine du serveur FastAPI MIRO (ex : http://127.0.0.1:8000)"
 
 #. module: miro_ai
 #: model:ir.model.fields,help:miro_ai.field_miro_ai_log__metadata_text
-msgid ""
-"Route and confidence of the answer, serialized as JSON."
+msgid "Route and confidence of the answer, serialized as JSON."
 msgstr "Route et confiance de la réponse, sérialisées en JSON."
 
 #. module: miro_ai
-#: model_terms:ir.ui.view,arch_db:miro_ai.view_miro_ai_log_search
-msgid "Search the MIRO AI Log"
-msgstr "Rechercher dans le journal MIRO AI"
+#. odoo-javascript
+#: code:addons/miro_ai/static/src/xml/miro_ai_assistant.xml:0
+#, python-format
+msgid "Search the internal documents"
+msgstr "Rechercher dans les documents internes"
 
 #. module: miro_ai
 #: model:ir.model.fields,help:miro_ai.field_miro_ai_settings__api_token
@@ -456,16 +401,6 @@ msgid "Settings"
 msgstr "Paramètres"
 
 #. module: miro_ai
-#: model_terms:ir.ui.view,arch_db:miro_ai.view_miro_ai_log_tree
-msgid "Sources"
-msgstr "Sources"
-
-#. module: miro_ai
-#: model_terms:ir.ui.view,arch_db:miro_ai.view_miro_ai_log_form
-msgid "Sources & JSON metadata"
-msgstr "Sources & métadonnées JSON"
-
-#. module: miro_ai
 #: model:ir.model.fields,field_description:miro_ai.field_miro_ai_log__sources_text
 msgid "Sources (raw JSON)"
 msgstr "Sources (JSON brut)"
@@ -477,13 +412,11 @@ msgstr "Nb de sources"
 
 #. module: miro_ai
 #: model:ir.model.fields,field_description:miro_ai.field_miro_ai_log__state
-#: model_terms:ir.ui.view,arch_db:miro_ai.view_miro_ai_log_search
 msgid "Status"
 msgstr "Statut"
 
 #. module: miro_ai
 #: model:ir.model.fields.selection,name:miro_ai.selection__miro_ai_log__state__success
-#: model_terms:ir.ui.view,arch_db:miro_ai.view_miro_ai_log_search
 msgid "Success"
 msgstr "Succès"
 
@@ -510,20 +443,27 @@ msgstr "L'assistant répond à d'autres questions. Réessayez dans un instant."
 #. odoo-python
 #: code:addons/miro_ai/controllers/main.py:0
 #, python-format
-msgid "The backend returned no answer."
-msgstr "Aucune réponse renvoyée par le backend."
+msgid ""
+"The assistant is temporarily unavailable. Please try again in a moment; if "
+"the problem persists, contact the administrator."
+msgstr "L'assistant est momentanément indisponible. Réessayez dans un instant ; si le problème persiste, contactez l'administrateur."
 
 #. module: miro_ai
 #. odoo-python
 #: code:addons/miro_ai/controllers/main.py:0
 #, python-format
-msgid "Warning: this information comes from a scanned document whose reading quality is limited."
-msgstr "Attention : cette information provient d'un document numérisé dont la qualité de lecture est limitée."
+msgid "The backend returned no answer."
+msgstr "Aucune réponse renvoyée par le backend."
 
 #. module: miro_ai
 #: model:ir.model.constraint,message:miro_ai.constraint_miro_ai_settings_request_timeout_min
 msgid "The maximum response time must be at least 10 seconds."
 msgstr "Le délai maximal de réponse doit être d'au moins 10 secondes."
+
+#. module: miro_ai
+#: model:ir.model.constraint,message:miro_ai.constraint_miro_ai_settings_log_retention_days_min
+msgid "The retention period must be at least 1 day."
+msgstr "La durée de conservation doit être d'au moins 1 jour."
 
 #. module: miro_ai
 #. odoo-python
@@ -545,11 +485,6 @@ msgstr "Cette réponse n'est plus disponible. Veuillez poser à nouveau la quest
 #: model:ir.model.fields,help:miro_ai.field_miro_ai_log__response_time_ms
 msgid "Time taken to query the FastAPI backend, in milliseconds."
 msgstr "Durée d'interrogation du backend FastAPI en millisecondes."
-
-#. module: miro_ai
-#: model_terms:ir.ui.view,arch_db:miro_ai.view_miro_ai_log_search
-msgid "Today"
-msgstr "Aujourd'hui"
 
 #. module: miro_ai
 #. odoo-javascript
@@ -579,9 +514,17 @@ msgstr "Question inconnue."
 
 #. module: miro_ai
 #: model:ir.model.fields,field_description:miro_ai.field_miro_ai_log__user_id
-#: model_terms:ir.ui.view,arch_db:miro_ai.view_miro_ai_log_search
 msgid "User"
 msgstr "Utilisateur"
+
+#. module: miro_ai
+#. odoo-python
+#: code:addons/miro_ai/controllers/main.py:0
+#, python-format
+msgid ""
+"Warning: this information comes from a scanned document whose reading "
+"quality is limited."
+msgstr "Attention : cette information provient d'un document numérisé dont la qualité de lecture est limitée."
 
 #. module: miro_ai
 #. odoo-javascript
@@ -589,37 +532,3 @@ msgstr "Utilisateur"
 #, python-format
 msgid "You"
 msgstr "Vous"
-
-#. module: miro_ai
-#. odoo-python
-#: code:addons/miro_ai/models/miro_ai_settings.py:0
-#, python-format
-msgid "MIRO AI has a single configuration: edit the existing one."
-msgstr "MIRO AI n'a qu'une seule configuration : modifiez celle qui existe."
-
-#. module: miro_ai
-#: model:ir.model.fields,field_description:miro_ai.field_miro_ai_settings__log_retention_days
-msgid "Log retention (days)"
-msgstr "Conservation du journal (jours)"
-
-#. module: miro_ai
-#: model:ir.model.fields,help:miro_ai.field_miro_ai_settings__log_retention_days
-msgid "Requests older than this are deleted automatically every day, from the users' history."
-msgstr "Les requêtes plus anciennes sont supprimées automatiquement chaque jour, de l'historique des utilisateurs."
-
-#. module: miro_ai
-#: model:ir.model.constraint,message:miro_ai.constraint_miro_ai_settings_log_retention_days_min
-msgid "The retention period must be at least 1 day."
-msgstr "La durée de conservation doit être d'au moins 1 jour."
-
-#. module: miro_ai
-#: model_terms:ir.ui.view,arch_db:miro_ai.view_miro_ai_settings_form
-msgid "Data retention"
-msgstr "Conservation des données"
-
-#. module: miro_ai
-#. odoo-javascript
-#: code:addons/miro_ai/static/src/xml/miro_ai_assistant.xml:0
-#, python-format
-msgid "Conversations are deleted automatically after the retention period set by your administrator."
-msgstr "Les conversations sont supprimées automatiquement après la durée de conservation définie par votre administrateur."
