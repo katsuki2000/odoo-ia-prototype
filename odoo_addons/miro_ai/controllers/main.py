@@ -2,6 +2,7 @@
 import logging
 import time
 import uuid
+from urllib.parse import quote
 
 from odoo import _, http
 from odoo.exceptions import UserError
@@ -9,8 +10,8 @@ from odoo.http import request
 
 from .ask_flow import backend_headers, is_job_id, issue_requester_key, requester_scope, revoke_requester_keys
 from .backend_client import (
-    BackendError, BackendInvalidResponse, get_from_backend, job_response_object,
-    post_to_backend,
+    BackendError, BackendInvalidResponse, delete_from_backend, get_from_backend, job_response_object,
+    post_to_backend, response_json_object,
 )
 from .verify_link import stored_verify_link, verify_link
 
@@ -28,6 +29,40 @@ def _settings_and_secret():
 def _unavailable_message():
     return _("The assistant is temporarily unavailable. Please try again in a moment; "
              "if the problem persists, contact the administrator.")
+
+
+def _upload_error_message(status_code):
+    messages = {
+        400: _("The file could not be read."),
+        409: _("Too many files are attached to this conversation."),
+        413: _("This file or recording is too large."),
+        415: _("This file type is not supported. Use PDF, DOCX, TXT or MD."),
+        422: _("Nothing readable was found."),
+    }
+    return messages.get(status_code) or _unavailable_message()
+
+
+def _relay(path, payload=None, *, delete=False):
+    """Call the backend as the current user; the body of its answer, or {'error': message}."""
+    try:
+        settings, secret_key = _settings_and_secret()
+    except UserError as err:
+        return {'error': err.args[0]}
+    company_id, groups = requester_scope(request.env)
+    headers = backend_headers(secret_key, request.env.user, company_id, groups)
+    api_url = settings.api_url.rstrip('/')
+    try:
+        if delete:
+            resp = delete_from_backend(api_url, path, headers, settings.request_timeout)
+        else:
+            resp = post_to_backend(api_url, path, headers, payload, settings.request_timeout)
+        if resp.status_code >= 400:
+            _logger.error("Backend HTTP error %s: %s", resp.status_code, resp.text)
+            return {'error': _upload_error_message(resp.status_code)}
+        return response_json_object(resp) if resp.content else {}
+    except BackendError as error:
+        _logger.exception("Backend unreachable: %s", error)
+        return {'error': _unavailable_message()}
 
 
 def _log_exchange(question, answer, session_id, elapsed_ms, sources=(), state='success', metadata=None):
@@ -203,6 +238,31 @@ class MiroAiController(http.Controller):
             message = _unavailable_message()
         _log_exchange(question, message, session_id, elapsed_ms, state='error')
         return {'answer': message, 'sources': []}
+
+    @http.route('/miro_ai/attach', type='json', auth='user', methods=['POST'])
+    def attach(self, session_id=None, filename=None, content_base64=None, **kwargs):
+        """Attach a file (base64) to the conversation: {'name', 'characters', 'truncated'} or {'error'}."""
+        if not (session_id and filename and content_base64):
+            return {'error': _("No file received.")}
+        return _relay(f"/api/v1/sessions/{quote(session_id, safe='')}/attachments",
+                      {"filename": filename, "content_base64": content_base64})
+
+    @http.route('/miro_ai/detach', type='json', auth='user', methods=['POST'])
+    def detach(self, session_id=None, name=None, **kwargs):
+        if not (session_id and name):
+            return {'error': _("No file received.")}
+        return _relay(f"/api/v1/sessions/{quote(session_id, safe='')}/attachments/{quote(name, safe='')}", delete=True)
+
+    @http.route('/miro_ai/transcribe', type='json', auth='user', methods=['POST'])
+    def transcribe(self, audio_base64=None, **kwargs):
+        """Text spoken in a recording (base64): {'text'} or {'error'}."""
+        if not audio_base64:
+            return {'error': _("No recording received.")}
+        payload = {"audio_base64": audio_base64}
+        language = request.env.context.get('lang') or request.env.user.lang
+        if language:
+            payload["language"] = language
+        return _relay("/api/v1/transcriptions", payload)
 
     @http.route('/miro_ai/sessions', type='json', auth='user', methods=['POST'])
     def sessions(self, limit=30, **kwargs):

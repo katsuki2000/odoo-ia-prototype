@@ -532,3 +532,87 @@ msgstr "Attention : cette information provient d'un document numérisé dont la 
 #, python-format
 msgid "You"
 msgstr "Vous"
+
+#. module: miro_ai
+#. odoo-javascript
+#: code:addons/miro_ai/static/src/js/miro_ai_labels.js:0
+#, python-format
+msgid "%s is long: only its beginning is used."
+msgstr "%s est long : seul son début est utilisé."
+
+#. module: miro_ai
+#. odoo-javascript
+#: code:addons/miro_ai/static/src/js/miro_ai_labels.js:0
+#, python-format
+msgid "The microphone is not available."
+msgstr "Le microphone n'est pas disponible."
+
+#. module: miro_ai
+#. odoo-javascript
+#: code:addons/miro_ai/static/src/xml/miro_ai_assistant.xml:0
+#, python-format
+msgid "Remove this file"
+msgstr "Retirer ce fichier"
+
+#. module: miro_ai
+#. odoo-javascript
+#: code:addons/miro_ai/static/src/xml/miro_ai_assistant.xml:0
+#, python-format
+msgid "Attach a file to this conversation"
+msgstr "Joindre un fichier à cette conversation"
+
+#. module: miro_ai
+#. odoo-javascript
+#: code:addons/miro_ai/static/src/xml/miro_ai_assistant.xml:0
+#, python-format
+msgid "Dictate your question"
+msgstr "Dicter votre question"
+
+#. module: miro_ai
+#. odoo-python
+#: code:addons/miro_ai/controllers/main.py:0
+#, python-format
+msgid "The file could not be read."
+msgstr "Le fichier n'a pas pu être lu."
+
+#. module: miro_ai
+#. odoo-python
+#: code:addons/miro_ai/controllers/main.py:0
+#, python-format
+msgid "Too many files are attached to this conversation."
+msgstr "Trop de fichiers sont joints à cette conversation."
+
+#. module: miro_ai
+#. odoo-python
+#: code:addons/miro_ai/controllers/main.py:0
+#, python-format
+msgid "This file or recording is too large."
+msgstr "Ce fichier ou cet enregistrement est trop volumineux."
+
+#. module: miro_ai
+#. odoo-python
+#: code:addons/miro_ai/controllers/main.py:0
+#, python-format
+msgid "This file type is not supported. Use PDF, DOCX, TXT or MD."
+msgstr "Ce type de fichier n'est pas pris en charge. Utilisez PDF, DOCX, TXT ou MD."
+
+#. module: miro_ai
+#. odoo-python
+#: code:addons/miro_ai/controllers/main.py:0
+#, python-format
+msgid "Nothing readable was found."
+msgstr "Aucun contenu lisible n'a été trouvé."
+
+#. module: miro_ai
+#. odoo-python
+#: code:addons/miro_ai/controllers/main.py:0
+#, python-format
+msgid "No file received."
+msgstr "Aucun fichier reçu."
+
+#. module: miro_ai
+#. odoo-python
+#: code:addons/miro_ai/controllers/main.py:0
+#, python-format
+msgid "No recording received."
+msgstr "Aucun enregistrement reçu."

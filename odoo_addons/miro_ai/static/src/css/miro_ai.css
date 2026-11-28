@@ -329,3 +329,46 @@
         font-size: 16px;
     }
 }
+
+/* Attach-file and dictation buttons, and the chips of the attached files */
+.miro-input-btn {
+    width: 34px;
+    height: 34px;
+    padding: 0;
+    flex-shrink: 0;
+    color: var(--miro-brand-color, #008784);
+    background: transparent;
+    border: 1px solid #cbd5e1;
+    border-radius: 6px;
+}
+
+.miro-input-btn.recording {
+    color: #ffffff;
+    background-color: #dc3545;
+    border-color: #dc3545;
+}
+
+.miro-attachments {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+}
+
+.miro-attachment {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 0.75rem;
+    padding: 1px 8px;
+    border: 1px solid #ced4da;
+    border-radius: 12px;
+    background: #f8fafc;
+}
+
+.miro-attachment-remove {
+    padding: 0 0 0 4px;
+    border: 0;
+    background: none;
+    color: #64748b;
+}

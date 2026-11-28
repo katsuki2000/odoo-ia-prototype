@@ -20,6 +20,9 @@ ADMIN_ROUTES = [("get", "/api/v1/ingestion/status")]
 AUTHENTICATED_ROUTES = [
     ("post", "/api/v1/ask/jobs"),
     ("get", "/api/v1/ask/jobs/nonexistent-id"),
+    ("post", "/api/v1/sessions/s1/attachments"),
+    ("delete", "/api/v1/sessions/s1/attachments/a.txt"),
+    ("post", "/api/v1/transcriptions"),
 ]
 
 

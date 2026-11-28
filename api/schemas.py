@@ -57,6 +57,29 @@ class AskJobStatusV1(BaseModel):
     error_status: int | None = None
     error_detail: str | None = None
 
+
+class AttachmentUploadV1(BaseModel):
+    """File attached to a conversation, base64-encoded."""
+    filename: str = Field(..., min_length=1, max_length=255)
+    content_base64: str = Field(..., min_length=1)
+
+
+class AttachmentV1(BaseModel):
+    name: str
+    characters: int
+    truncated: bool
+
+
+class TranscriptionRequestV1(BaseModel):
+    """Recorded speech, base64-encoded."""
+    audio_base64: str = Field(..., min_length=1)
+    language: str | None = Field(default=None, description='Spoken language tag (BCP 47); detected when absent.')
+
+
+class TranscriptionV1(BaseModel):
+    text: str
+
+
 class IngestionStatusResponseV1(BaseModel):
     """Response body for /api/v1/ingestion/status."""
     last_ingestion_time: str | None

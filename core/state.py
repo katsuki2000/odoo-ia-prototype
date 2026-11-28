@@ -13,6 +13,7 @@ class RAGState(TypedDict, total=False):
     chat_history: list[BaseMessage]
     timing: dict
     retrieved_chunks: list[dict]
+    attachment_chunks: list[dict]
     response: AssistantResponse | None
     structured_failed: bool | None
     raw_tool_output: str | None

@@ -58,13 +58,14 @@ def query_graph(
     company_id: int | None = None,
     company_ids: list[int] | None = None,
     db: str | None = None,
+    attachment_chunks: list[dict] | None = None,
 ) -> AssistantResponse:
     if source_mode not in SOURCE_MODES:
         raise ValueError(f'source_mode must be one of {sorted(SOURCE_MODES)}, got {source_mode!r}.')
     start_time = time.time()
     initial_state = {
         'question': question, 'chat_history': chat_history or [],
-        'timing': {}, 'retrieved_chunks': [], 'response': None,
+        'timing': {}, 'retrieved_chunks': [], 'attachment_chunks': attachment_chunks or [], 'response': None,
         'source_mode': source_mode, 'language': language,
     }
     with request_identity(uid, api_key, company_id, company_ids, db):

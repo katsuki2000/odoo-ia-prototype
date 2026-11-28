@@ -148,3 +148,12 @@ def test_invalid_url_is_reported_as_a_backend_error(backend_client, monkeypatch)
 
     with pytest.raises(backend_client.BackendError, match="Invalid backend request"):
         _post(backend_client)
+
+
+def test_delete_is_sent_to_the_configured_url_without_body(backend_client, monkeypatch):
+    delete = MagicMock(return_value=MagicMock(status_code=204))
+    monkeypatch.setattr(backend_client.requests, "delete", delete)
+
+    backend_client.delete_from_backend(API_URL, "/api/v1/sessions/s/attachments/a.txt", {}, 30)
+
+    delete.assert_called_once_with(f"{API_URL}/api/v1/sessions/s/attachments/a.txt", headers={}, json=None, timeout=30)

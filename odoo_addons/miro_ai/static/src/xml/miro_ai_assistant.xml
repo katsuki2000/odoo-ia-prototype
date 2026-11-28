@@ -85,7 +85,27 @@
                             <i class="fa fa-cogs"/> From the system
                         </button>
                     </div>
+                    <div t-if="state.source === 'documents' and state.attachments.length" class="miro-attachments mb-1">
+                        <span t-foreach="state.attachments" t-as="file" t-key="file.name" class="miro-attachment">
+                            <i class="fa fa-file-text-o"/> <span t-esc="file.name"/>
+                            <button type="button" class="miro-attachment-remove" t-on-click="() => this.removeAttachment(file.name)"
+                                    title="Remove this file">
+                                <i class="fa fa-times"/>
+                            </button>
+                        </span>
+                    </div>
                     <div class="d-flex align-items-end">
+                        <input type="file" class="d-none" accept=".pdf,.docx,.txt,.md" t-ref="fileInput" t-on-change="onFilePicked"/>
+                        <button t-if="state.source === 'documents'" type="button" class="btn miro-input-btn me-1"
+                                t-att-disabled="state.uploading or state.loading" t-on-click="pickFile"
+                                title="Attach a file to this conversation">
+                            <i t-attf-class="fa #{state.uploading ? 'fa-spinner fa-spin' : 'fa-paperclip'}"/>
+                        </button>
+                        <button t-if="canRecord" type="button" t-attf-class="btn miro-input-btn me-1 #{state.recording ? 'recording' : ''}"
+                                t-att-disabled="state.transcribing or state.loading" t-on-click="toggleRecording"
+                                title="Dictate your question">
+                            <i t-attf-class="fa #{state.transcribing ? 'fa-spinner fa-spin' : (state.recording ? 'fa-stop-circle' : 'fa-microphone')}"/>
+                        </button>
                         <textarea rows="1" class="form-control form-control-sm miro-drawer-input-field me-2" placeholder="Ask a question..."
                                   t-ref="drawerInput" t-model="state.inputQuestion" t-on-keydown="onKeyDown"/>
                         <button t-if="!state.loading" class="btn btn-primary miro-drawer-send-btn" type="button" t-on-click="sendMessage">

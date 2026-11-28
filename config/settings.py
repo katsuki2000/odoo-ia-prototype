@@ -56,6 +56,16 @@ RAG_DOCUMENT_EXPANSION_MIN_CHUNKS = 3
 RAG_DOCUMENT_EXPANSION_MAX_CHUNKS = 20
 
 # ---------------------------------------------------------------------------
+# Files attached to a conversation and voice dictation
+# ---------------------------------------------------------------------------
+ATTACHMENT_MAX_BYTES = 5 * 1024 * 1024
+ATTACHMENT_MAX_CHARS = 12000
+ATTACHMENT_CHUNK_CHARS = 2000
+ATTACHMENT_MAX_PER_SESSION = 3
+STT_MODEL = 'small'
+STT_MAX_AUDIO_BYTES = 10 * 1024 * 1024
+
+# ---------------------------------------------------------------------------
 # Odoo connection (secrets and addresses from .env)
 # ---------------------------------------------------------------------------
 ODOO_SOURCE_PATH = os.getenv('ODOO_SOURCE_PATH') or str(_ROOT.parent / 'odoo-17.0')

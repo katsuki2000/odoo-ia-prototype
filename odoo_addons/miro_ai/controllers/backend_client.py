@@ -70,3 +70,7 @@ def post_to_backend(api_url, path, headers, payload, timeout):
 
 def get_from_backend(api_url, path, headers, timeout):
     return _send("get", api_url, path, headers, None, timeout)
+
+
+def delete_from_backend(api_url, path, headers, timeout):
+    return _send("delete", api_url, path, headers, None, timeout)

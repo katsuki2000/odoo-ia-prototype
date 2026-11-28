@@ -18,7 +18,8 @@ def contextualize(state: RAGState) -> dict:
 
 
 def retrieve(state: RAGState) -> dict:
-    return {'retrieved_chunks': quick_retrieve(standalone_of(state), top_k=RAG_TOP_K)}
+    chunks = quick_retrieve(standalone_of(state), top_k=RAG_TOP_K)
+    return {'retrieved_chunks': state.get('attachment_chunks', []) + chunks}
 
 
 def sources_line(sources) -> str:

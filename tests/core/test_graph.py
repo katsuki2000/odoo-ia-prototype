@@ -144,5 +144,12 @@ def test_retrieve_searches_with_the_standalone_question():
     search.assert_called_once_with('Tranche du BC-2025-00142 ?', top_k=RAG_TOP_K)
 
 
+def test_retrieve_puts_the_attached_files_before_the_retrieved_passages():
+    attached = {'document': 'attached', 'metadata': {'source': 'a.txt'}}
+    with patch('core.graph.graph_nodes.quick_retrieve', return_value=[{'document': 'drive'}]):
+        chunks = retrieve({'question': 'q', 'attachment_chunks': [attached]})['retrieved_chunks']
+    assert [chunk['document'] for chunk in chunks] == ['attached', 'drive']
+
+
 def test_the_question_is_made_standalone_before_the_source_mode_branches():
     assert ('__start__', 'contextualize') in {(edge.source, edge.target) for edge in build_graph().get_graph().edges}

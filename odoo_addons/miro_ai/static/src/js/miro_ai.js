@@ -11,8 +11,10 @@ import {
     exchangeCountLabel,
     loadHistoryErrorLabel,
     loadSessionErrorLabel,
+    microphoneErrorLabel,
     senderLabel,
     systrayInitialContent,
+    truncatedFileLabel,
     verifyLinkLabel,
 } from "@miro_ai/js/miro_ai_labels";
 import { formatMarkdown } from "@miro_ai/js/miro_ai_markdown";
@@ -50,6 +52,16 @@ function buildMessagesFromHistory(history) {
         }));
     }
     return { messages, nextId };
+}
+
+/** Base64 content of a file or recording, without the data-URL prefix. */
+function readAsBase64(blob) {
+    return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result.split(",")[1]);
+        reader.onerror = () => reject(reader.error);
+        reader.readAsDataURL(blob);
+    });
 }
 
 /** Displays an Odoo UTC date (naive ISO string) in the user's local time. */
@@ -98,10 +110,15 @@ export class MiroAiSystray extends Component {
             showHistory: false,
             loadingSessions: false,
             sessions: [],
+            attachments: [],
+            uploading: false,
+            recording: false,
+            transcribing: false,
         });
 
         this.drawerMessages = useRef("drawerMessages");
         this.drawerInput = useRef("drawerInput");
+        this.fileInput = useRef("fileInput");
 
         onPatched(() => {
             if (this.drawerMessages.el) {
@@ -154,6 +171,7 @@ export class MiroAiSystray extends Component {
         this.state.messages = [createMessage(1, "bot", systrayInitialContent())];
         this.state.nextMsgId = 2;
         this.state.sessionId = newSessionId();
+        this.state.attachments = [];
     }
 
     startNewConversation() {
@@ -194,6 +212,7 @@ export class MiroAiSystray extends Component {
                 this.state.nextMsgId = nextId;
             }
             this.state.sessionId = sessionId;
+            this.state.attachments = [];
             this.state.showHistory = false;
         } catch (error) {
             console.error("MIRO AI Systray: loading the session failed:", error);
@@ -252,6 +271,97 @@ export class MiroAiSystray extends Component {
 
     selectSource(name) {
         this.state.source = name;
+    }
+
+    /** Calls a MIRO AI route and shows its error; the answer, or null when the call failed. */
+    async callRoute(route, payload) {
+        try {
+            const result = await this.rpc(route, payload);
+            if (!result.error) {
+                return result;
+            }
+            this.notification.add(result.error, { type: "danger" });
+        } catch (error) {
+            console.error("MIRO AI Systray: call failed:", route, error);
+            this.notification.add(connectionErrorLabel(), { type: "danger" });
+        }
+        return null;
+    }
+
+    get canRecord() {
+        return Boolean(navigator.mediaDevices && window.MediaRecorder);
+    }
+
+    pickFile() {
+        this.fileInput.el.click();
+    }
+
+    async onFilePicked(ev) {
+        const file = ev.target.files[0];
+        ev.target.value = "";
+        if (!file) {
+            return;
+        }
+        this.state.uploading = true;
+        let attached = null;
+        try {
+            attached = await this.callRoute("/miro_ai/attach", {
+                session_id: this.state.sessionId,
+                filename: file.name,
+                content_base64: await readAsBase64(file),
+            });
+        } finally {
+            this.state.uploading = false;
+        }
+        if (attached) {
+            this.state.attachments = [...this.state.attachments.filter((a) => a.name !== attached.name), attached];
+            if (attached.truncated) {
+                this.notification.add(truncatedFileLabel(attached.name), { type: "warning" });
+            }
+        }
+    }
+
+    async removeAttachment(name) {
+        if (await this.callRoute("/miro_ai/detach", { session_id: this.state.sessionId, name })) {
+            this.state.attachments = this.state.attachments.filter((a) => a.name !== name);
+        }
+    }
+
+    /** Starts or stops the recording; the transcription lands in the question box for the user to review. */
+    async toggleRecording() {
+        if (this.state.recording) {
+            this.recorder.stop();
+            return;
+        }
+        try {
+            const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+            const parts = [];
+            this.recorder = new MediaRecorder(stream);
+            this.recorder.ondataavailable = (ev) => parts.push(ev.data);
+            this.recorder.onstop = () => {
+                stream.getTracks().forEach((track) => track.stop());
+                this.transcribe(new Blob(parts, { type: this.recorder.mimeType }));
+            };
+            this.recorder.start();
+            this.state.recording = true;
+        } catch (error) {
+            console.error("MIRO AI Systray: microphone unavailable:", error);
+            this.notification.add(microphoneErrorLabel(), { type: "danger" });
+        }
+    }
+
+    async transcribe(recording) {
+        this.state.recording = false;
+        this.state.transcribing = true;
+        let result = null;
+        try {
+            result = await this.callRoute("/miro_ai/transcribe", { audio_base64: await readAsBase64(recording) });
+        } finally {
+            this.state.transcribing = false;
+        }
+        if (result && result.text) {
+            this.state.inputQuestion = `${this.state.inputQuestion} ${result.text}`.trim();
+        }
     }
 
     async sendMessage() {

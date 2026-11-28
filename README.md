@@ -188,6 +188,8 @@ Once both services are running:
 2. Click the **MIRO AI** button (purple badge) in the top-right navbar (Systray).
 3. The AI assistant drawer opens, automatically contextualized to the current model and record.
 4. Ask your questions in natural language.
+5. In *From the documents* mode, the paperclip attaches a PDF, DOCX, TXT or MD file (5 MB at most, 3 per conversation, first 12 000 characters read, scans not read) to the current conversation only: it is not indexed and disappears with the backend session.
+6. The microphone dictates the question: the audio is transcribed locally by faster-whisper (`STT_MODEL` in `config/settings.py`, downloaded on first use) and the text is left in the question box for review. The browser requires HTTPS or `localhost` to open the microphone.
 
 ---
 
@@ -221,8 +223,10 @@ odoo-ia-prototype/
 │   ├── auth.py                     #   JWT authentication
 │   ├── routes/                     #   FastAPI routers
 │   │   ├── ask.py                  #     Question endpoint (async jobs)
+│   │   ├── attachments.py          #     Files attached to a conversation
 │   │   ├── ingestion.py            #     Document ingestion status
-│   │   └── system.py               #     Health check, system status
+│   │   ├── system.py               #     Health check, system status
+│   │   └── transcriptions.py       #     Voice dictation (speech to text)
 │   ├── ask_jobs.py                 #   Background job management
 │   ├── schemas.py                  #   Pydantic request/response models
 │   ├── language.py                 #   Language detection
@@ -247,8 +251,10 @@ odoo-ia-prototype/
 │   ├── evidence.py                 #   Observation evidence collection
 │   ├── llm.py                      #   LLM client factory
 │   ├── schemas.py                  #   Core data schemas
+│   ├── speech.py                   #   Local speech-to-text (faster-whisper)
 │   └── state.py                    #   Graph state definition
 ├── document_rag/                   # Documentary RAG pipeline
+│   ├── attachments/                #   Files attached to a conversation (reading, ephemeral store)
 │   ├── ingestion/                  #   Document loading and chunking
 │   │   ├── pdf_loader.py           #     PDF loading with OCR fallback
 │   │   ├── document_loader.py      #     Multi-format loader dispatcher
