@@ -26,6 +26,7 @@ sys.path.insert(0, str(project_root))
 import config.settings as settings
 from evaluation import run_store
 from evaluation.bench_common import mean, pct
+from evaluation.settings import RAGAS_JUDGE_MAX_TOKENS
 
 ANSWERS_PATH = project_root / 'captures' / 'rag_model_eval.jsonl'
 CONTEXTS_PATH = project_root / 'captures' / 'rag_eval_contexts.json'
@@ -49,7 +50,7 @@ def pending_answers(answers, results, retry_errors):
 def build_metrics(judge):
     llm_client = AsyncOpenAI(base_url=settings.LLM_BASE_URL, api_key=settings.LLM_API_KEY)
     embedding_client = AsyncOpenAI(base_url=settings.EMBEDDING_BASE_URL, api_key=settings.EMBEDDING_API_KEY)
-    llm = llm_factory(judge, client=llm_client, temperature=0)
+    llm = llm_factory(judge, client=llm_client, temperature=0, max_tokens=RAGAS_JUDGE_MAX_TOKENS)
     embeddings = embedding_factory('openai', model=settings.EMBEDDING_MODEL, client=embedding_client)
     return Faithfulness(llm=llm), AnswerRelevancy(llm=llm, embeddings=embeddings)
 
