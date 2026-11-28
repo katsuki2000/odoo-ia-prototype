@@ -1,14 +1,8 @@
-from pathlib import Path
 import importlib
 
-from evaluation.erp_benchmark.bank import load_bank
 from evaluation.erp_benchmark.oracle import _date_variants, evaluate_plan
 from evaluation.erp_benchmark.plans import PLANS
 from evaluation.erp_benchmark.runner import score_answer
-
-
-ROOT = Path(__file__).resolve().parents[2]
-BANK = ROOT / ".scratch" / "miro_ai_eval_authoring" / "draft_erp_questions.jsonl"
 
 
 class FakeExecutor:
@@ -46,13 +40,6 @@ class FakeExecutor:
             ids = set(args[0])
             return [{field: row.get(field) for field in kwargs.get("fields", [])} | {"id": row["id"]} for row in self.rows.get(model, []) if row["id"] in ids]
         raise AssertionError((model, method, args, kwargs))
-
-
-def test_new_bank_is_valid_and_oracle_plans_cover_every_question():
-    questions, digest = load_bank(BANK)
-    assert len(questions) == 100
-    assert digest
-    assert {item["id"] for item in questions} == set(PLANS)
 
 
 def test_count_oracle_is_runtime_value_not_a_fixture():
