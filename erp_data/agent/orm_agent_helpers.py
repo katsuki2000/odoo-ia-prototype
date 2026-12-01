@@ -116,9 +116,10 @@ def resolve_orm_tools() -> List[Any]:
 
 
 FILE_PLANNING_RULE = (
-    " Des fichiers de l'utilisateur accompagnent la question. file_use vaut only quand la réponse se trouve "
+    " Des fichiers de l'utilisateur accompagnent la question. file_use vaut only quand la réponse est écrite "
     "dans ces fichiers seuls, sans lire de données Odoo ; with_odoo quand il faut les fichiers et des données "
-    "Odoo ; none quand la question n'a pas de rapport avec eux."
+    "Odoo, y compris quand le fichier est une capture d'écran d'Odoo et que la question demande le rôle ou "
+    "l'explication de ce qu'elle montre (champ, menu, modèle) ; none quand la question n'a pas de rapport avec eux."
 )
 
 
