@@ -193,7 +193,7 @@ Odoo is available at **http://localhost:8069**. There is no other service to sta
 2. Click the **MIRO AI** button (purple badge) in the top-right navbar (Systray).
 3. The AI assistant drawer opens, automatically contextualized to the current model and record.
 4. Ask your questions in natural language.
-5. In *From the documents* mode, the paperclip attaches a PDF, DOCX, TXT or MD file (or a PNG, JPG or WEBP image; 5 MB at most, 3 per conversation, first 12 000 characters read; the first 5 pages of a scanned PDF are read by OCR and images are transcribed by the vision model) to the current conversation only: it is not indexed and disappears when Odoo restarts.
+5. In *From the documents* mode, the paperclip attaches a PDF, DOCX, TXT or MD file (or a PNG, JPG or WEBP image; 5 MB at most, 3 per conversation, first 12 000 characters read; the first 5 pages of a scanned PDF are read by OCR and images are transcribed by the vision model) to the current conversation only: it leaves with the next message (shown above it) and stays available for the follow-up questions; it is not indexed and disappears when Odoo restarts.
 
 ---
 

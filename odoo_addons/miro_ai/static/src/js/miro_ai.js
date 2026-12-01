@@ -322,12 +322,18 @@ export class MiroAiSystray extends Component {
 
     async sendMessage() {
         const question = this.state.inputQuestion.trim();
-        if (!question || this.state.loading) {
+        if (!question || this.state.loading || this.state.uploading) {
             return;
         }
 
-        this.state.messages.push(createMessage(this.state.nextMsgId++, "user", question));
+        // The files waiting in the box leave with this message; the conversation keeps them for the follow-ups.
+        const sendsFiles = this.state.source === "documents";
+        const files = sendsFiles ? this.state.attachments.map((file) => file.name) : [];
+        this.state.messages.push(createMessage(this.state.nextMsgId++, "user", question, { attachments: files }));
         this.state.inputQuestion = "";
+        if (sendsFiles) {
+            this.state.attachments = [];
+        }
         this.state.loading = true;
 
         const rpcPayload = {

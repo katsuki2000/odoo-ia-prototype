@@ -12,6 +12,8 @@ from engine.config import settings
 from engine.document_rag.attachments import attach, reader, store
 from engine.document_rag.attachments.attach import AttachmentTooLarge, InvalidAttachment, attach_file
 from engine.document_rag.attachments.reader import UnreadableAttachment, UnsupportedAttachment, read_attachment
+from engine.document_rag.generation.generate_helpers import build_source_aliases, format_context
+from engine.document_rag.generation.prompts import DOCUMENTARY_RAG_SYSTEM_PROMPT
 
 
 @pytest.fixture(autouse=True)
@@ -147,3 +149,15 @@ def test_unusable_files_are_not_stored():
     with pytest.raises(UnreadableAttachment):
         attach_file('s1', 'a.txt', _base64(b'  '), owner_uid=7)
     assert store.attachment_chunks('s1', owner_uid=7) == []
+
+
+def test_context_names_the_file_the_user_attached_and_only_that_one():
+    store.add_attachment('s1', 'notes.txt', 'Le code est 48213.', owner_uid=7)
+    drive_chunk = {'document': 'Guide de facturation', 'metadata': {'source': 'https://drive/x', 'title': 'Guide', 'type': 'document'}}
+    context = format_context(build_source_aliases(store.attachment_chunks('s1', owner_uid=7) + [drive_chunk]))
+    assert context.startswith("[Source S1]\n(Fichier joint par l'utilisateur à cette conversation : notes.txt)\nLe code est 48213.")
+    assert "[Source S2]\nGuide de facturation" in context
+
+
+def test_prompt_tells_the_model_what_a_file_attached_by_the_user_is():
+    assert "Fichier joint par l'utilisateur" in DOCUMENTARY_RAG_SYSTEM_PROMPT

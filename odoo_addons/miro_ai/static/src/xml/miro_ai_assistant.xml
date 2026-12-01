@@ -58,6 +58,11 @@
                     <t t-foreach="state.messages" t-as="msg" t-key="msg.id">
                         <div t-att-class="'miro-ai-message miro-drawer-message ' + (msg.sender === 'user' ? 'user-message' : 'bot-message') + (msg.cancelled ? ' cancelled-message' : '')">
                             <div class="message-sender mb-1" t-esc="getSenderLabel(msg)"/>
+                            <div t-if="msg.attachments and msg.attachments.length" class="miro-attachments mb-1">
+                                <span t-foreach="msg.attachments" t-as="name" t-key="name" class="miro-attachment">
+                                    <i class="fa fa-file-text-o"/> <span t-esc="name"/>
+                                </span>
+                            </div>
                             <div class="message-content small" t-out="msg.formattedContent or msg.content"/>
                             <button t-if="msg.verifyLink" type="button" class="btn btn-link btn-sm p-0 mt-1 miro-verify-link"
                                     t-on-click="() => this.openVerifyLink(msg.verifyLink)">
@@ -103,7 +108,8 @@
                         </button>
                         <textarea rows="1" class="form-control form-control-sm miro-drawer-input-field me-2" placeholder="Ask a question..."
                                   t-ref="drawerInput" t-model="state.inputQuestion" t-on-keydown="onKeyDown"/>
-                        <button t-if="!state.loading" class="btn btn-primary miro-drawer-send-btn" type="button" t-on-click="sendMessage">
+                        <button t-if="!state.loading" class="btn btn-primary miro-drawer-send-btn" type="button"
+                                t-att-disabled="state.uploading" t-on-click="sendMessage">
                             <i class="fa fa-paper-plane"/>
                         </button>
                         <button t-else="" class="btn miro-stop-btn miro-drawer-send-btn" type="button" t-on-click="cancelRequest" title="Cancel the current question">

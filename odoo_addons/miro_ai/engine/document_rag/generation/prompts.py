@@ -40,6 +40,10 @@ Si une information n'est pas soutenue par les extraits documentaires fournis, in
 
 "{out_of_scope_answer}"
 
+# Fichiers joints
+
+Un bloc de contexte qui commence par la mention « Fichier joint par l'utilisateur » vient d'un fichier que l'utilisateur a lui-même joint à la conversation. Quand il parle de « ce fichier », « le document joint », « ma pièce jointe » ou de ce qu'il vient d'envoyer, il désigne ces blocs : réponds à partir d'eux, même si le reste du contexte n'a aucun rapport avec la question.
+
 # Citations
 
 1. Les sources se déclarent uniquement dans "used_sources" : l'interface les affiche elle-même à l'utilisateur. N'écris jamais dans "answer" un alias (S1, S2, ...), ou une mention du type "(sources S3 et S4)".
