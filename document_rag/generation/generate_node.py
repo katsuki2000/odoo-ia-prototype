@@ -9,6 +9,7 @@ import config.settings as settings
 from core.state import RAGState
 from core.llm import get_chat_llm, invoke_llm
 from core.session.reasoning_trace_logger import ReasoningTraceLogger, finish_branch, new_trace_id
+from document_rag.attachments.message import question_content
 from document_rag.generation.generate_helpers import (
     build_source_aliases as _build_source_aliases,
     cited_chunks,
@@ -17,7 +18,6 @@ from document_rag.generation.generate_helpers import (
     verify_used_sources as _verify_used_sources,
     compute_rag_confidence,
     parse_raw_json_answer as _parse_raw_json_answer,
-    question_content,
     strip_source_aliases as _strip_source_aliases,
 )
 

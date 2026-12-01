@@ -21,7 +21,8 @@ def _evidence(state: RAGState) -> tuple[tuple[str, ...], tuple[float, ...]]:
     turn_evidence = filter_disclosed_evidence(peek_turn_evidence())
     texts = (state.get('raw_tool_output') or '', *(item.claim for item in turn_evidence))
     numbers = tuple(number for item in turn_evidence for number in flatten_numeric_values(item.value))
-    return texts, numbers
+    files = tuple(chunk.get('document', '') for chunk in state.get('attachment_chunks') or [])
+    return texts + files, numbers
 
 
 def _build_context(state: RAGState) -> VerificationContext:
@@ -32,7 +33,7 @@ def _build_context(state: RAGState) -> VerificationContext:
 
 def _cites_an_image(state: RAGState) -> bool:
     """What is read on an image has no text to be checked against."""
-    images = {chunk['metadata']['source'] for chunk in state.get('retrieved_chunks') or [] if chunk.get('image_url')}
+    images = {chunk['metadata']['source'] for chunk in state.get('attachment_chunks') or [] if chunk.get('image_url')}
     return any(source.source in images for source in state['response'].sources)
 
 

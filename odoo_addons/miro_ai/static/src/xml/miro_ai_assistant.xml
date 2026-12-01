@@ -90,7 +90,7 @@
                             <i class="fa fa-cogs"/> From the system
                         </button>
                     </div>
-                    <div t-if="state.source === 'documents' and state.attachments.length" class="miro-attachments mb-1">
+                    <div t-if="state.attachments.length" class="miro-attachments mb-1">
                         <span t-foreach="state.attachments" t-as="file" t-key="file.name" class="miro-attachment">
                             <i class="fa fa-file-text-o"/> <span t-esc="file.name"/>
                             <button type="button" class="miro-attachment-remove" t-on-click="() => this.removeAttachment(file.name)"
@@ -101,7 +101,7 @@
                     </div>
                     <div class="d-flex align-items-end">
                         <input type="file" class="d-none" accept=".pdf,.docx,.txt,.md,.png,.jpg,.jpeg,.webp" t-ref="fileInput" t-on-change="onFilePicked"/>
-                        <button t-if="state.source === 'documents'" type="button" class="btn miro-input-btn me-1"
+                        <button type="button" class="btn miro-input-btn me-1"
                                 t-att-disabled="state.uploading or state.loading" t-on-click="pickFile"
                                 title="Attach a file to this conversation">
                             <i t-attf-class="fa #{state.uploading ? 'fa-spinner fa-spin' : 'fa-paperclip'}"/>

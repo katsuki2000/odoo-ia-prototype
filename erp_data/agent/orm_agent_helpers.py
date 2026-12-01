@@ -9,6 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from config import settings
 from core.llm import get_chat_llm, invoke_llm
 from core.messages import INCOMPLETE_ANSWER
+from document_rag.attachments.message import question_content
 
 logger = logging.getLogger(__name__)
 
@@ -28,6 +29,16 @@ class QueryPlan(BaseModel):
 MEASURE_TOOLS = frozenset({"read_group", "search_read", "read"})
 DOMAIN_QUERY_TOOLS = frozenset({"search", "search_read", "search_count", "read_group", "name_search"})
 READ_TOOLS = DOMAIN_QUERY_TOOLS | {"read"}
+
+
+class FileQueryPlan(QueryPlan):
+    """Plan of a question that comes with attached files."""
+
+    file_use: Literal["only", "with_odoo", "none"]
+
+
+def file_use(plan: QueryPlan | None) -> str:
+    return getattr(plan, "file_use", "none")
 
 
 def required_filter_count(plan: QueryPlan) -> int:
@@ -88,7 +99,8 @@ def counted_instead_of_listed(plan: QueryPlan | None, tool_names: list[str]) -> 
 
 def answered_without_reading(plan: QueryPlan | None, tool_names: list[str]) -> bool:
     """True when the plan expects data and no record was read."""
-    return bool(plan) and plan.result_kind != "unknown" and not set(tool_names) & READ_TOOLS
+    return (bool(plan) and file_use(plan) != "only" and plan.result_kind != "unknown"
+            and not set(tool_names) & READ_TOOLS)
 
 
 def _build_llm(**kwargs):
@@ -103,13 +115,21 @@ def resolve_orm_tools() -> List[Any]:
     return list(TYPED_ORM_LANGCHAIN_TOOLS)
 
 
-def plan_orm_question(question: str, llm_builder=None) -> tuple[QueryPlan | None, int]:
+FILE_PLANNING_RULE = (
+    " Des fichiers de l'utilisateur accompagnent la question. file_use vaut only quand la réponse se trouve "
+    "dans ces fichiers seuls, sans lire de données Odoo ; with_odoo quand il faut les fichiers et des données "
+    "Odoo ; none quand la question n'a pas de rapport avec eux."
+)
+
+
+def plan_orm_question(question: str, llm_builder=None, attachments: list | None = None) -> tuple[QueryPlan | None, int]:
     """Extract business constraints without inventing instance-specific ORM names."""
     try:
         llm = (llm_builder or _build_llm)(
             temperature=0.0, max_tokens=256, reasoning_effort="none"
         )
-        planner = llm.with_structured_output(QueryPlan, method="json_schema")
+        schema = FileQueryPlan if attachments else QueryPlan
+        planner = llm.with_structured_output(schema, method="json_schema")
     except AttributeError:
         return None, 0
     try:
@@ -131,11 +151,11 @@ def plan_orm_question(question: str, llm_builder=None) -> tuple[QueryPlan | None
                 "Ne choisis pas `subset` uniquement parce que l'expression contient plusieurs mots. "
                 "Si une condition est ambiguë, signale-la dans ambiguity. "
                 "answer_language : nom de la langue dans laquelle la question est écrite."
-            )),
-            HumanMessage(content=question),
+            ) + (FILE_PLANNING_RULE if attachments else "")),
+            HumanMessage(content=question_content(question, attachments or [], with_text=True)),
         ]
         result = invoke_llm(planner, messages)
-        plan = result if isinstance(result, QueryPlan) else QueryPlan.model_validate(result)
+        plan = result if isinstance(result, QueryPlan) else schema.model_validate(result)
         return plan, 1
     except Exception as exc:
         logger.warning("ORM query planning unavailable: %s", type(exc).__name__)

@@ -8,6 +8,7 @@ from langchain_core.messages import BaseMessage, HumanMessage, SystemMessage
 from config.settings import CHAT_HISTORY_MAX_MESSAGES
 from config.settings import OUT_OF_SCOPE_ANSWER
 from core.markdown_format import MARKDOWN_FORMAT_RULES
+from document_rag.attachments.message import ATTACHMENT_RULES, question_content
 
 
 ORM_AGENT_SYSTEM_PROMPT = (
@@ -155,6 +156,7 @@ def build_orm_agent_messages(
     query_plan: Optional[str] = None,
     company_name: Optional[str] = None,
     requester: Optional[dict] = None,
+    attachments: Optional[list] = None,
 ) -> List[BaseMessage]:
     """Construct initial message sequence for the ORM agent loop."""
     history = (chat_history or [])[-CHAT_HISTORY_MAX_MESSAGES:]
@@ -172,6 +174,7 @@ def build_orm_agent_messages(
         "(champ de sélection tel que message_type, type), lis ses valeurs avec fields_get et ne retiens "
         "que les enregistrements écrits par l'utilisateur."
     ))] if requester else []
+    files_message = [SystemMessage(content=ATTACHMENT_RULES)] if attachments else []
     today = datetime.now(timezone.utc).date().isoformat()
     return [
         SystemMessage(content=system_prompt or ORM_AGENT_SYSTEM_PROMPT),
@@ -179,8 +182,9 @@ def build_orm_agent_messages(
         *plan_message,
         *company_message,
         *requester_message,
+        *files_message,
         *history,
-        HumanMessage(content=question),
+        HumanMessage(content=question_content(question, attachments or [], with_text=True)),
     ]
 
 

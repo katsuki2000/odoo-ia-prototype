@@ -20,10 +20,13 @@ from core.messages import LLM_UNAVAILABLE_ANSWER, NO_DATA_ANSWER, NO_READ_ANSWER
 from core.schemas import AssistantResponse, QueryRoute, SourceReference
 from core.session.reasoning_trace_logger import ReasoningTraceLogger, finish_branch, new_trace_id
 from core.state import RAGState, standalone_of
+from document_rag.attachments.message import attachment_names
+from document_rag.attachments.store import ATTACHMENT_TYPE
 from erp_data.agent.orm_agent_helpers import (
     DOMAIN_QUERY_TOOLS,
     QueryPlan,
     _build_llm,
+    file_use,
     answered_without_reading,
     counted_instead_of_listed,
     counted_instead_of_measured,
@@ -75,6 +78,7 @@ def _run_react(
     trace_id: str,
     plan: QueryPlan | None = None,
     planning_calls: int = 0,
+    attachments: list | None = None,
 ) -> ReactResult:
     """Reason, call an ORM tool, observe, repeat until an answer or the iteration budget is spent."""
     tools = resolve_orm_tools()
@@ -82,7 +86,7 @@ def _run_react(
     retry_llm = None
     messages = build_orm_agent_messages(
         question, chat_history, query_plan=plan and format_query_plan(plan), company_name=active_company_name(),
-        requester=requester_identity(),
+        requester=requester_identity(), attachments=attachments,
     )
     observations: List[Any] = []
     tool_names: List[str] = []
@@ -156,6 +160,13 @@ def _run_react(
     return ReactResult(answer, observations, llm_calls + extra_calls, hops)
 
 
+def _file_sources(plan: QueryPlan | None, attachments: list) -> list[SourceReference]:
+    """The user's files, when the plan says the answer rests on them."""
+    used = [] if file_use(plan) == "none" else attachments
+    return [SourceReference(source=name, doc_type=ATTACHMENT_TYPE, title=name, snippet="")
+            for name in attachment_names(used)]
+
+
 def _build_response(question: str, result: ReactResult) -> tuple[AssistantResponse, int]:
     """Response and extra LLM calls. Sources and confidence rest on this turn's successful data reads: refused
     calls and schema reads (model list, field list) are not data. Without a data read and after a failed tool call,
@@ -179,17 +190,23 @@ def _build_response(question: str, result: ReactResult) -> tuple[AssistantRespon
 def orm_agent_loop(state: RAGState) -> dict:
     """ERP data branch: answer a question by reading Odoo through the typed ORM tools."""
     start_time = time.time()
-    question = standalone_of(state)
+    attachments = state.get("attachment_chunks") or []
+    # A rewrite made without seeing a new file could replace "this" by something from the history.
+    question = state["question"] if any(chunk.get("is_new") for chunk in attachments) else standalone_of(state)
     logger.info("Node [orm_agent_loop]: Starting ReAct loop for: %s", question)
 
     trace_logger = ReasoningTraceLogger()
     trace_id = new_trace_id()
-    query_plan, planning_calls = plan_orm_question(question, _build_llm)
+    query_plan, planning_calls = plan_orm_question(question, _build_llm, attachments)
     result = _run_react(
         question, state.get("chat_history", []), trace_logger, trace_id,
-        plan=query_plan, planning_calls=planning_calls,
+        plan=query_plan, planning_calls=planning_calls, attachments=attachments,
     )
     response, extra_calls = _build_response(question, result)
+    if not result.llm_unavailable:
+        response.sources += _file_sources(query_plan, attachments)
+        if file_use(query_plan) == "only":
+            response.confidence = ORM_CONFIDENCE_WITH_DATA
 
     timing = finish_branch(
         trace_logger, trace_id, QueryRoute.ERP_DATA.value, state["question"], state, start_time,

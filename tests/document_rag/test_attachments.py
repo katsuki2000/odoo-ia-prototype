@@ -11,9 +11,13 @@ from config import settings
 from core.graph.verify_node import _cites_an_image
 from core.schemas import AssistantResponse, SourceReference
 from document_rag.attachments import reader, store
+from document_rag.attachments.message import ATTACHMENT_RULES, question_content
+from erp_data.agent.orm_agent_helpers import FileQueryPlan, QueryPlan, answered_without_reading
+from erp_data.agent.orm_agent_node import _file_sources
+from erp_data.agent.prompts import build_orm_agent_messages
 from document_rag.attachments.store import Attachment
 from document_rag.attachments.reader import UnreadableAttachment, UnsupportedAttachment, read_attachment
-from document_rag.generation.generate_helpers import build_source_aliases, format_context, question_content
+from document_rag.generation.generate_helpers import build_source_aliases, format_context
 from document_rag.generation.prompts import DOCUMENTARY_RAG_SYSTEM_PROMPT
 
 
@@ -117,16 +121,31 @@ def test_removed_file_leaves_the_conversation():
     assert store.attachment_chunks('s1', owner_uid=7) == []
 
 
-def test_context_names_the_file_the_user_attached_and_only_that_one():
+def test_context_keeps_the_user_files_apart_from_the_knowledge_base():
     store.add_attachment('s1', 'notes.txt', Attachment(text='Le code est 48213.'), owner_uid=7)
     drive_chunk = {'document': 'Guide de facturation', 'metadata': {'source': 'https://drive/x', 'title': 'Guide', 'type': 'document'}}
     context = format_context(build_source_aliases(store.attachment_chunks('s1', owner_uid=7) + [drive_chunk]))
-    assert context.startswith("[Source S1]\n(Fichier joint par l'utilisateur à cette conversation : notes.txt)\nLe code est 48213.")
-    assert "[Source S2]\nGuide de facturation" in context
+    files, company = context.split("## Base de connaissance de l'entreprise")
+    assert "(Fichier : notes.txt)\nLe code est 48213." in files
+    assert 'Guide de facturation' in company and 'Guide de facturation' not in files
+    assert format_context(build_source_aliases([drive_chunk])) == '[Source S1]\nGuide de facturation\n\n'
 
 
-def test_prompt_tells_the_model_what_a_file_attached_by_the_user_is():
-    assert "Fichier joint par l'utilisateur" in DOCUMENTARY_RAG_SYSTEM_PROMPT
+def test_both_modes_give_the_model_the_same_rules_about_user_files():
+    assert '{attachment_rules}' in DOCUMENTARY_RAG_SYSTEM_PROMPT
+    store.add_attachment('s1', 'notes.txt', Attachment(text='code 48213'), owner_uid=7)
+    chunks = store.attachment_chunks('s1', owner_uid=7)
+    messages = build_orm_agent_messages('q', attachments=chunks)
+    assert any(message.content == ATTACHMENT_RULES for message in messages)
+    assert 'code 48213' in messages[-1].content
+    assert all(message.content != ATTACHMENT_RULES for message in build_orm_agent_messages('q'))
+
+
+def test_a_question_answered_by_the_files_is_not_forced_to_read_odoo():
+    plan = {'subject': 's', 'result_kind': 'detail', 'answer_language': 'fr'}
+    assert answered_without_reading(QueryPlan(**plan), [])
+    assert not answered_without_reading(FileQueryPlan(**plan, file_use='only'), [])
+    assert answered_without_reading(FileQueryPlan(**plan, file_use='with_odoo'), [])
 
 
 def test_question_carries_the_images_and_says_which_files_came_with_it():
@@ -148,4 +167,11 @@ def test_only_an_answer_citing_an_image_escapes_the_text_verification(cited, ski
     response = AssistantResponse(answer='a', confidence=1.0,
                                  sources=[SourceReference(source=cited, doc_type='attachment', title=cited, snippet='')])
     chunks = [{'image_url': 'data:image/png;base64,AA', 'metadata': {'source': 'photo.jpg'}}]
-    assert _cites_an_image({'response': response, 'retrieved_chunks': chunks}) is skipped
+    assert _cites_an_image({'response': response, 'attachment_chunks': chunks}) is skipped
+
+
+@pytest.mark.parametrize('use,cited', [('only', ['photo.jpg']), ('with_odoo', ['photo.jpg']), ('none', [])])
+def test_system_mode_cites_the_user_files_only_when_the_answer_rests_on_them(use, cited):
+    store.add_attachment('s1', 'photo.jpg', Attachment(image_url='data:image/png;base64,AA'), owner_uid=7)
+    plan = FileQueryPlan(subject='s', result_kind='detail', answer_language='fr', file_use=use)
+    assert [source.title for source in _file_sources(plan, store.attachment_chunks('s1', owner_uid=7))] == cited
