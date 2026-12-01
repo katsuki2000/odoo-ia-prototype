@@ -188,7 +188,7 @@ Once both services are running:
 2. Click the **MIRO AI** button (purple badge) in the top-right navbar (Systray).
 3. The AI assistant drawer opens, automatically contextualized to the current model and record.
 4. Ask your questions in natural language.
-5. In *From the documents* mode, the paperclip attaches a PDF, DOCX, TXT or MD file (5 MB at most, 3 per conversation, first 12 000 characters read, scans not read) to the current conversation only: it is not indexed and disappears with the backend session.
+5. In *From the documents* mode, the paperclip attaches a PDF, DOCX, TXT or MD file (or a PNG, JPG or WEBP image; 5 MB at most, 3 per conversation, first 12 000 characters read; the first 5 pages of a scanned PDF are read by OCR and images are transcribed by the vision model) to the current conversation only: it is not indexed and disappears with the backend session.
 6. The microphone dictates the question: the audio is transcribed locally by faster-whisper (`STT_MODEL` in `config/settings.py`, downloaded on first use) and the text is left in the question box for review. The browser requires HTTPS or `localhost` to open the microphone.
 
 ---

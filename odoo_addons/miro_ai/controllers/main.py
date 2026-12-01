@@ -36,7 +36,7 @@ def _upload_error_message(status_code):
         400: _("The file could not be read."),
         409: _("Too many files are attached to this conversation."),
         413: _("This file or recording is too large."),
-        415: _("This file type is not supported. Use PDF, DOCX, TXT or MD."),
+        415: _("This file type is not supported. Use PDF, DOCX, TXT, MD, PNG, JPG or WEBP."),
         422: _("Nothing readable was found."),
     }
     return messages.get(status_code) or _unavailable_message()

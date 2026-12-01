@@ -95,7 +95,7 @@
                         </span>
                     </div>
                     <div class="d-flex align-items-end">
-                        <input type="file" class="d-none" accept=".pdf,.docx,.txt,.md" t-ref="fileInput" t-on-change="onFilePicked"/>
+                        <input type="file" class="d-none" accept=".pdf,.docx,.txt,.md,.png,.jpg,.jpeg,.webp" t-ref="fileInput" t-on-change="onFilePicked"/>
                         <button t-if="state.source === 'documents'" type="button" class="btn miro-input-btn me-1"
                                 t-att-disabled="state.uploading or state.loading" t-on-click="pickFile"
                                 title="Attach a file to this conversation">

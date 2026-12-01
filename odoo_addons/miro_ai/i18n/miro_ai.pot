@@ -592,7 +592,7 @@ msgstr ""
 #. odoo-python
 #: code:addons/miro_ai/controllers/main.py:0
 #, python-format
-msgid "This file type is not supported. Use PDF, DOCX, TXT or MD."
+msgid "This file type is not supported. Use PDF, DOCX, TXT, MD, PNG, JPG or WEBP."
 msgstr ""
 
 #. module: miro_ai

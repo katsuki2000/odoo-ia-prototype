@@ -43,7 +43,7 @@ def test_attached_file_is_stored_under_its_base_name(client, headers):
     assert store.attachment_chunks("s1", owner_uid=7)[0]["document"] == "hello"
 
 
-@pytest.mark.parametrize("filename,content,status", [("a.png", b"x", 415), ("a.txt", b"  ", 422)])
+@pytest.mark.parametrize("filename,content,status", [("a.zip", b"x", 415), ("a.txt", b"  ", 422)])
 def test_unusable_files_are_refused(client, headers, filename, content, status):
     assert _upload(client, headers, filename, content).status_code == status
 

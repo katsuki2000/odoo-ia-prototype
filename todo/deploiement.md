@@ -65,6 +65,7 @@ sudo apt install -y python3 python3-venv python3-pip python3-dev \
     postgresql postgresql-client libpq-dev \
     git build-essential libxml2-dev libxslt1-dev \
     libjpeg-dev libfreetype6-dev zlib1g-dev \
+    tesseract-ocr tesseract-ocr-fra poppler-utils \
     libsasl2-dev libldap2-dev libssl-dev \
     node-less npm \
     nginx certbot python3-certbot-nginx autossh

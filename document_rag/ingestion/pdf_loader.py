@@ -49,8 +49,8 @@ def extract_pages_text(reader: Any) -> str:
     return "\n\n".join(text_parts)
 
 
-def extract_text_via_ocr(pdf_path: Path) -> str:
-    """Extract text from PDF pages via OCR (Tesseract)."""
+def extract_text_via_ocr(pdf_path: str | Path, max_pages: int | None = None) -> str:
+    """Extract text from the first max_pages pages (all by default) of a PDF via OCR (Tesseract)."""
     if not pytesseract or not Image:
         logger.error("pytesseract or Pillow not available for OCR")
         return ""
@@ -63,7 +63,7 @@ def extract_text_via_ocr(pdf_path: Path) -> str:
 
     text_parts = []
     try:
-        images = convert_from_path(str(pdf_path))
+        images = convert_from_path(str(pdf_path), last_page=max_pages)
         logger.info("Converted %d pages for OCR", len(images))
 
         for page_num, image in enumerate(images):

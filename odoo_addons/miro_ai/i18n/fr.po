@@ -593,8 +593,8 @@ msgstr "Ce fichier ou cet enregistrement est trop volumineux."
 #. odoo-python
 #: code:addons/miro_ai/controllers/main.py:0
 #, python-format
-msgid "This file type is not supported. Use PDF, DOCX, TXT or MD."
-msgstr "Ce type de fichier n'est pas pris en charge. Utilisez PDF, DOCX, TXT ou MD."
+msgid "This file type is not supported. Use PDF, DOCX, TXT, MD, PNG, JPG or WEBP."
+msgstr "Ce type de fichier n'est pas pris en charge. Utilisez PDF, DOCX, TXT, MD, PNG, JPG ou WEBP."
 
 #. module: miro_ai
 #. odoo-python

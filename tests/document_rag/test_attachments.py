@@ -1,10 +1,14 @@
 """Reading and ephemeral storage of the files attached to a conversation."""
 
+import io
+
 import docx
 import pytest
+from PIL import Image
+from pypdf import PdfWriter
 
 from config import settings
-from document_rag.attachments import store
+from document_rag.attachments import reader, store
 from document_rag.attachments.reader import UnreadableAttachment, UnsupportedAttachment, read_attachment
 
 
@@ -28,9 +32,48 @@ def test_docx_text_is_extracted(tmp_path):
     assert 'contenu du bon de commande' in read_attachment('a.docx', path.read_bytes())
 
 
+def _png(color='white'):
+    buffer = io.BytesIO()
+    Image.new('RGB', (40, 20), color).save(buffer, format='PNG')
+    return buffer.getvalue()
+
+
+@pytest.fixture
+def vision(monkeypatch):
+    seen = []
+    monkeypatch.setattr(reader, 'read_image', lambda image: seen.append(image.size) or 'texte de l image')
+    return seen
+
+
+def test_image_is_transcribed_by_the_vision_model(vision):
+    assert read_attachment('scan.JPG', _png()) == 'texte de l image'
+    assert vision == [(40, 20)]
+
+
+def test_scanned_pdf_is_read_by_ocr_up_to_the_page_limit(monkeypatch):
+    calls = []
+    monkeypatch.setattr(reader, 'extract_text_via_ocr', lambda path, max_pages: calls.append((path, max_pages)) or 'texte ocr')
+    pdf = PdfWriter()
+    pdf.add_blank_page(40, 20)
+    buffer = io.BytesIO()
+    pdf.write(buffer)
+    assert read_attachment('scan.pdf', buffer.getvalue()) == 'texte ocr'
+    assert [max_pages for _, max_pages in calls] == [settings.ATTACHMENT_MAX_OCR_PAGES]
+
+
+def test_pdf_with_native_text_is_not_ocred(monkeypatch):
+    monkeypatch.setattr(reader, 'extract_text_via_ocr', lambda *args: pytest.fail('OCR must not run'))
+    monkeypatch.setattr(reader, 'extract_pages_text', lambda pdf: '--- Page 1 ---\nbon de commande')
+    pdf = PdfWriter()
+    pdf.add_blank_page(40, 20)
+    buffer = io.BytesIO()
+    pdf.write(buffer)
+    assert 'bon de commande' in read_attachment('a.pdf', buffer.getvalue())
+
+
 def test_unsupported_extension_is_refused():
     with pytest.raises(UnsupportedAttachment):
-        read_attachment('image.png', b'x')
+        read_attachment('archive.zip', b'x')
 
 
 @pytest.mark.parametrize('name,content', [('empty.txt', b'  \n'), ('broken.pdf', b'not a pdf'), ('broken.docx', b'zip?')])
