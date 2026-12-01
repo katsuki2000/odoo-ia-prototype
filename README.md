@@ -351,6 +351,7 @@ The system mode runs one agent loop over the typed, read-only ORM tools (`fields
 | `JWT_SECRET` | Yes | none | Signing secret shared with the Odoo addon (at least 32 bytes) |
 | `ODOO_ADMIN_PASSWORD` | Yes | none | Password of the Odoo service account (metadata, health, live validation). No default; keep it in the backend `.env`, never in the Odoo interface |
 | `ODOO_BENCH_PASSWORD` | Benchmarks and manual checks only | none | Password of the Odoo user the model benchmark and `scripts/manual_check_odoo_assistant.py` sign in as |
+| `CHROMA_PATH` | No | `$XDG_DATA_HOME/miro_ai/chroma_db` (`~/.local/share/miro_ai/chroma_db`) | ChromaDB index folder, outside the repository; rebuilt by the Drive synchronization |
 | `GOOGLE_DRIVE_FOLDER_IDS` | For the Drive corpus | none | Comma-separated IDs of the approved Drive folders; empty: the Drive synchronization does nothing |
 | `GOOGLE_DRIVE_APPROVED_FOR_RAG` | For the Drive corpus | `false` | Must be `true`: confirms that every RAG reader may see the selected folders |
 | `GOOGLE_APPLICATION_CREDENTIALS` | For the Drive corpus | none | Path to the read-only Google credentials file used by the Drive synchronization |
@@ -362,7 +363,7 @@ The system mode runs one agent loop over the typed, read-only ORM tools (`fields
 | Problem | Cause | Solution |
 |---|---|---|
 | `ConnectionRefusedError` on ask | Configured inference server is not running or reachable | Start the Ollama server or check `OLLAMA_HOST` |
-| `InvalidDimensionException` in ChromaDB | Switched embedding model without re-indexing | Run `rm -rf document_rag/vectorstore/chroma_db` then restart the API: the Drive synchronization rebuilds the index |
+| `InvalidDimensionException` in ChromaDB | Switched embedding model without re-indexing | Run `rm -rf "${CHROMA_PATH:-$HOME/.local/share/miro_ai/chroma_db}"` then restart the API: the Drive synchronization rebuilds the index |
 | MIRO AI button not visible in Odoo | Module not loaded or browser cache | Run `python3 odoo-bin -c odoo.conf -d odoo-dev -u miro_ai --stop-after-init` and refresh with Ctrl+F5 |
 | A document added to Google Drive is not found by the assistant | The next API synchronization (every 5 minutes) has not run yet, the Drive variables are not set, or the index was written by another process while the API was running | Wait for the next synchronization and check the API log; if `google_drive_cli` was run in another terminal, restart the API |
 | `TypeError: expected string or bytes-like object, got 'NoneType'` while answering | The index was written by another process while the API was running, so the API still returns deleted chunks | Restart the API; run `google_drive_cli` with the API stopped |
