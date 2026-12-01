@@ -1,4 +1,4 @@
-"""Configuration model of the MIRO AI assistant: response time limit and log retention."""
+"""Configuration model of the MIRO AI assistant: response time limit, log retention and Drive corpus."""
 from odoo import _, models, fields, api
 from odoo.exceptions import UserError
 
@@ -27,6 +27,16 @@ class MiroAiSettings(models.Model):
         default=DEFAULT_LOG_RETENTION_DAYS,
         help='Requests older than this are deleted automatically every day, '
              'from the users\' history.'
+    )
+
+    drive_folder_ids = fields.Char(
+        string='Google Drive folder IDs',
+        help='Comma-separated IDs of the folders to index, subfolders included. Empty: no synchronization.'
+    )
+    drive_approved_for_rag = fields.Boolean(
+        string='Readable by all assistant users',
+        help='Confirms that every user of the assistant may read the documents of these folders. '
+             'Nothing is synchronized until checked.'
     )
 
     _sql_constraints = [

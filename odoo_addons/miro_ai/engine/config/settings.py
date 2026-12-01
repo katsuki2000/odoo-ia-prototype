@@ -93,13 +93,6 @@ ORM_CONFIDENCE_WITHOUT_DATA = 0.5
 ANSWER_VERIFIER_MODE = 'enforce'
 
 # ---------------------------------------------------------------------------
-# Google Drive corpus (toggle + folder IDs from .env)
-# ---------------------------------------------------------------------------
-GOOGLE_DRIVE_FOLDER_IDS = tuple(dict.fromkeys(
-    value.strip() for value in os.getenv('GOOGLE_DRIVE_FOLDER_IDS', '').split(',') if value.strip()))
-GOOGLE_DRIVE_APPROVED_FOR_RAG = os.getenv('GOOGLE_DRIVE_APPROVED_FOR_RAG', '').lower() == 'true'
-
-# ---------------------------------------------------------------------------
 # Background questions
 # ---------------------------------------------------------------------------
 ASK_JOB_WORKERS = 2

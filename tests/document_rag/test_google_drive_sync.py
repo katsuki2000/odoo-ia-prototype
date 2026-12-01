@@ -8,7 +8,7 @@ import unittest
 from urllib.error import HTTPError
 
 from engine.document_rag.ingestion.google_drive_sync import synchronize_google_drive
-from engine.document_rag.ingestion.periodic import failure_report, run_periodically
+from engine.document_rag.ingestion.google_drive_job import failure_report
 from engine.document_rag.retrieval.drive_guard import filter_current_drive_chunks
 from engine.document_rag.retrieval.search_hybrid import vector_search
 
@@ -151,24 +151,6 @@ class SharedDriveSyncTests(unittest.TestCase):
     def test_availability_read_failure_drops_drive_candidates_only(self):
         self.manager.collection.get = lambda **kwargs: (_ for _ in ()).throw(RuntimeError('storage failure'))
         self.assertEqual(filter_current_drive_chunks([candidate(), candidate('local', 'local')], self.manager), [candidate('local', 'local')])
-
-    def test_periodic_worker_retries_and_stops(self):
-        class Stop:
-            waits = 0
-            def is_set(self):
-                return self.waits >= 2
-            def wait(self, interval):
-                self.waits += 1
-                return self.is_set()
-        calls = []
-        def action():
-            calls.append(True)
-            if len(calls) == 1:
-                raise TimeoutError()
-            return {'status': 'complete'}
-        reports = []
-        run_periodically(action, 300, reports.append, Stop())
-        self.assertEqual([report['status'] for report in reports], ['failed', 'complete'])
 
     def test_failure_report_keeps_the_error_message_truncated(self):
         report = failure_report(OSError('x' * 500))

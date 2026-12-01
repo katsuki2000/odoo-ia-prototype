@@ -6,8 +6,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Odoo Server 17.0\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-01 10:27+0000\n"
-"PO-Revision-Date: 2026-12-01 10:27+0000\n"
+"POT-Creation-Date: 2026-12-01 10:42+0000\n"
+"PO-Revision-Date: 2026-12-01 10:42+0000\n"
 "Last-Translator: \n"
 "Language-Team: \n"
 "MIME-Version: 1.0\n"
@@ -87,6 +87,13 @@ msgid "Close"
 msgstr ""
 
 #. module: miro_ai
+#: model:ir.model.fields,help:miro_ai.field_miro_ai_settings__drive_folder_ids
+msgid ""
+"Comma-separated IDs of the folders to index, subfolders included. Empty: no "
+"synchronization."
+msgstr ""
+
+#. module: miro_ai
 #: model:ir.model.fields,field_description:miro_ai.field_miro_ai_log__company_id
 msgid "Company"
 msgstr ""
@@ -104,6 +111,13 @@ msgstr ""
 #. module: miro_ai
 #: model_terms:ir.ui.view,arch_db:miro_ai.view_miro_ai_settings_form
 msgid "Configuration name..."
+msgstr ""
+
+#. module: miro_ai
+#: model:ir.model.fields,help:miro_ai.field_miro_ai_settings__drive_approved_for_rag
+msgid ""
+"Confirms that every user of the assistant may read the documents of these "
+"folders. Nothing is synchronized until checked."
 msgstr ""
 
 #. module: miro_ai
@@ -167,6 +181,16 @@ msgstr ""
 #. module: miro_ai
 #: model:ir.model.fields,field_description:miro_ai.field_miro_ai_log__answer
 msgid "Generated answer"
+msgstr ""
+
+#. module: miro_ai
+#: model_terms:ir.ui.view,arch_db:miro_ai.view_miro_ai_settings_form
+msgid "Google Drive documents"
+msgstr ""
+
+#. module: miro_ai
+#: model:ir.model.fields,field_description:miro_ai.field_miro_ai_settings__drive_folder_ids
+msgid "Google Drive folder IDs"
 msgstr ""
 
 #. module: miro_ai
@@ -379,6 +403,11 @@ msgstr ""
 #. module: miro_ai
 #: model:ir.model.fields,help:miro_ai.field_miro_ai_log__question
 msgid "Raw text of the question the user sent to the assistant."
+msgstr ""
+
+#. module: miro_ai
+#: model:ir.model.fields,field_description:miro_ai.field_miro_ai_settings__drive_approved_for_rag
+msgid "Readable by all assistant users"
 msgstr ""
 
 #. module: miro_ai

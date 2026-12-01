@@ -25,3 +25,8 @@ def test_the_synchronization_runs_every_five_minutes():
 def test_the_scheduled_action_is_loaded_by_the_manifest():
     manifest = (ADDON / "__manifest__.py").read_text(encoding="utf-8")
     assert "'data/miro_ai_cron.xml'" in manifest
+
+
+def test_the_synchronization_reads_the_corpus_from_the_addon_settings():
+    source = (ADDON / "models/miro_ai_drive_sync.py").read_text(encoding="utf-8")
+    assert "from_text(config.drive_folder_ids, config.drive_approved_for_rag)" in source

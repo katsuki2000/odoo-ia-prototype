@@ -154,7 +154,26 @@ python3 odoo-bin -c odoo.conf -d odoo-dev -i maintenance --stop-after-init
 
 ### Step 9 : Synchronize the documents into the vector store (ChromaDB)
 
-The documents live in the approved Google Drive folders (subfolders included; PDF, markdown, text and docx files, Google Docs are exported to docx). The scheduled action *MIRO AI: synchronize the Google Drive documents* synchronizes them every 5 minutes: new and changed files are added, and the chunks of files that left the approved folders are removed. It needs `GOOGLE_DRIVE_FOLDER_IDS`, `GOOGLE_DRIVE_APPROVED_FOR_RAG=true` and the read-only credentials (`GOOGLE_APPLICATION_CREDENTIALS`); without them the documentation mode has no source. See [Google Drive Corpus](#google-drive-corpus).
+The documents live in the approved Google Drive folders (subfolders included; PDF, markdown, text and docx files, Google Docs are exported to docx). The scheduled action *MIRO AI: synchronize the Google Drive documents* synchronizes them every 5 minutes: new and changed files are added, and the chunks of files that left the approved folders are removed. In *MIRO AI > Settings*, enter the folder IDs and check *Readable by all assistant users*; the server also needs the read-only credentials (`GOOGLE_APPLICATION_CREDENTIALS`). Without them the documentation mode has no source. See [Google Drive Corpus](#google-drive-corpus).
+
+---
+
+## Production Environment
+
+A copied addon no longer finds the `.env` of this repository. Give the Odoo service its environment instead, for instance with systemd:
+
+```ini
+# in the [Service] section of the Odoo unit
+EnvironmentFile=/etc/miro_ai/miro.env
+```
+
+```bash
+# /etc/miro_ai/miro.env
+OLLAMA_HOST=http://<inference-server>:11434
+GOOGLE_APPLICATION_CREDENTIALS=/etc/miro_ai/drive-reader.json
+```
+
+Keep both files outside the repository and the addon. Only root and the Odoo user should read them, and the Odoo user must be able to read the JSON key. The folder IDs and their approval are set in *MIRO AI > Settings*.
 
 ---
 
@@ -234,9 +253,7 @@ odoo-ia-prototype/
 │   │   │   │   ├── scan_root.py            #     Source path computation
 │   │   │   │   ├── google_drive.py         #     Drive API client
 │   │   │   │   ├── google_drive_sync.py    #     Full Drive sync logic
-│   │   │   │   ├── google_drive_cli.py     #     CLI for Drive sync
 │   │   │   │   ├── google_drive_job.py     #     One pass of the scheduled synchronization
-│   │   │   │   ├── periodic.py             #     Periodic run wrapper
 │   │   │   │   └── logging_utils.py        #     Ingestion logging
 │   │   │   ├── vectorstore/                #   Vector store management
 │   │   │   │   ├── chroma_manager.py       #     ChromaDB collection management
@@ -315,9 +332,7 @@ The system mode runs one agent loop over the typed, read-only ORM tools (`fields
 | `ODOO_DB` | Benchmarks and scripts only | none | Database they target; a user request always uses its own database |
 | `ODOO_BENCH_PASSWORD` | Benchmarks and manual checks only | none | Password of the Odoo user the model benchmark and `scripts/manual_check_odoo_assistant.py` sign in as |
 | `CHROMA_PATH` | No | `$XDG_DATA_HOME/miro_ai/chroma_db` (`~/.local/share/miro_ai/chroma_db`) | ChromaDB index folder, outside the repository; rebuilt by the Drive synchronization |
-| `GOOGLE_DRIVE_FOLDER_IDS` | For the Drive corpus | none | Comma-separated IDs of the approved Drive folders; empty: the Drive synchronization does nothing |
-| `GOOGLE_DRIVE_APPROVED_FOR_RAG` | For the Drive corpus | `false` | Must be `true`: confirms that every RAG reader may see the selected folders |
-| `GOOGLE_APPLICATION_CREDENTIALS` | For the Drive corpus | none | Path to the read-only Google credentials file used by the Drive synchronization |
+| `GOOGLE_APPLICATION_CREDENTIALS` | For the Drive corpus | none | Absolute path to the read-only Google credentials file used by the Drive synchronization |
 
 ---
 
@@ -329,7 +344,7 @@ The system mode runs one agent loop over the typed, read-only ORM tools (`fields
 | The module cannot be installed (missing dependency) | A Python package, `tesseract` or `pdftoppm` is missing | Follow Step 4 |
 | `InvalidDimensionException` in ChromaDB | Switched embedding model without re-indexing | Stop Odoo, run `rm -rf "${CHROMA_PATH:-$HOME/.local/share/miro_ai/chroma_db}"`, restart: the synchronization rebuilds the index |
 | MIRO AI button not visible in Odoo | Module not loaded or browser cache | Run `python odoo-bin -c odoo.conf -d odoo-dev -u miro_ai --stop-after-init` and refresh with Ctrl+F5 |
-| A document added to Google Drive is not found | The next synchronization has not run yet or the Drive variables are not set | Wait, or run the scheduled action manually, and check the Odoo log |
+| A document added to Google Drive is not found | The next synchronization has not run yet or the Drive settings or credentials are missing | Wait, or run the scheduled action manually, and check the Odoo log |
 | Odoo restarts during the first indexing | A cron pass exceeded the time limit | Raise `limit_time_real_cron` (Step 6) |
 
 ---
@@ -358,28 +373,11 @@ This is periodic shared-corpus reconciliation, not instantaneous revocation or a
 
 ### Manual synchronization
 
-Odoo must be the only writer of the index while it runs. The command line synchronization is for a stopped instance:
-
-```bash
-cd ~/odoo-ia-prototype
-PYTHONPATH=odoo_addons/miro_ai python -m engine.document_rag.ingestion.google_drive_cli
-```
-
-`--watch` repeats it every 5 minutes. A lock in the Chroma directory excludes a second synchronization.
+In developer mode, open *Settings > Technical > Scheduled Actions*, then *Run Manually* on *MIRO AI: synchronize the Google Drive documents*. A lock in the Chroma directory excludes a second synchronization.
 
 ### Supported formats
 
 PDF, TXT, Markdown and DOCX reuse existing loaders. Google Docs export as DOCX. Other Google-native types and shortcuts are skipped. Subfolders and shared-drive listing flags are supported. Downloads are bounded and temporary. Redirects are refused to avoid forwarding bearer tokens. Sources retain stable Drive file URLs.
-
-### Exit codes
-
-| Code | Meaning |
-|------|---------|
-| 0 | Complete or skipped (no folders configured) |
-| 1 | Per-file errors or blocked corpus |
-| 2 | Configuration, authentication, inventory, or storage failure |
-
-Watch mode emits a result every cycle, retries failures at the configured interval, and stops on interruption; supervise its reports, not only its process exit code.
 
 ### Safety notes
 

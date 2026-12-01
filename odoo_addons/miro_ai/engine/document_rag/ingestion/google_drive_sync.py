@@ -137,11 +137,10 @@ def drive_sync_lock(manager):
     return FileLock(str(manager.db_path / '.google_drive_sync.lock'), timeout=0)
 
 
-def configured_synchronizer(settings, manager, chunk_size=RAG_CHUNK_SIZE, chunk_overlap=RAG_CHUNK_OVERLAP):
+def configured_synchronizer(settings, manager):
     """Return the function that runs one synchronization of the approved Drive folders."""
     client = GoogleDriveClient(timeout=settings.timeout, max_bytes=settings.max_bytes)
 
     def synchronize():
-        return synchronize_google_drive(client, settings.folder_ids, manager, chunk_size=chunk_size,
-                                        chunk_overlap=chunk_overlap, max_files=settings.max_files)
+        return synchronize_google_drive(client, settings.folder_ids, manager, max_files=settings.max_files)
     return synchronize

@@ -88,6 +88,15 @@ msgid "Close"
 msgstr "Fermer"
 
 #. module: miro_ai
+#: model:ir.model.fields,help:miro_ai.field_miro_ai_settings__drive_folder_ids
+msgid ""
+"Comma-separated IDs of the folders to index, subfolders included. Empty: no "
+"synchronization."
+msgstr ""
+"Identifiants des dossiers à indexer, séparés par des virgules, sous-dossiers"
+" compris. Vide : aucune synchronisation."
+
+#. module: miro_ai
 #: model:ir.model.fields,field_description:miro_ai.field_miro_ai_log__company_id
 msgid "Company"
 msgstr "Société"
@@ -106,6 +115,15 @@ msgstr "Nom de configuration"
 #: model_terms:ir.ui.view,arch_db:miro_ai.view_miro_ai_settings_form
 msgid "Configuration name..."
 msgstr "Nom de la configuration..."
+
+#. module: miro_ai
+#: model:ir.model.fields,help:miro_ai.field_miro_ai_settings__drive_approved_for_rag
+msgid ""
+"Confirms that every user of the assistant may read the documents of these "
+"folders. Nothing is synchronized until checked."
+msgstr ""
+"Confirme que tous les utilisateurs de l'assistant peuvent lire les documents"
+" de ces dossiers. Rien n'est synchronisé tant que la case n'est pas cochée."
 
 #. module: miro_ai
 #. odoo-javascript
@@ -171,6 +189,16 @@ msgstr "D'après le système"
 #: model:ir.model.fields,field_description:miro_ai.field_miro_ai_log__answer
 msgid "Generated answer"
 msgstr "Réponse générée"
+
+#. module: miro_ai
+#: model_terms:ir.ui.view,arch_db:miro_ai.view_miro_ai_settings_form
+msgid "Google Drive documents"
+msgstr "Documents Google Drive"
+
+#. module: miro_ai
+#: model:ir.model.fields,field_description:miro_ai.field_miro_ai_settings__drive_folder_ids
+msgid "Google Drive folder IDs"
+msgstr "Identifiants des dossiers Google Drive"
 
 #. module: miro_ai
 #. odoo-javascript
@@ -385,6 +413,11 @@ msgstr "Liste brute des documents ou extraits ORM cités."
 #: model:ir.model.fields,help:miro_ai.field_miro_ai_log__question
 msgid "Raw text of the question the user sent to the assistant."
 msgstr "Texte brut de la question envoyée par l'utilisateur à l'assistant."
+
+#. module: miro_ai
+#: model:ir.model.fields,field_description:miro_ai.field_miro_ai_settings__drive_approved_for_rag
+msgid "Readable by all assistant users"
+msgstr "Lisibles par tous les utilisateurs de l'assistant"
 
 #. module: miro_ai
 #. odoo-javascript

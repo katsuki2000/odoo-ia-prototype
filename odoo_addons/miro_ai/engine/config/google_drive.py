@@ -1,8 +1,6 @@
-"""Google Drive ingestion configuration: the corpus folders and the approval flag come from config/settings.py, the limits are constants."""
+"""Google Drive corpus: the folders and the approval come from the addon settings, the limits are constants."""
 
 from dataclasses import dataclass
-
-from . import settings
 
 DEFAULT_TIMEOUT = 30
 DEFAULT_MAX_BYTES = 20 * 1024 * 1024
@@ -16,8 +14,9 @@ class GoogleDriveSettings:
     timeout: float = DEFAULT_TIMEOUT
     max_bytes: int = DEFAULT_MAX_BYTES
     max_files: int = DEFAULT_MAX_FILES
-    sync_interval: float = 300
 
     @classmethod
-    def current(cls):
-        return cls(folder_ids=settings.GOOGLE_DRIVE_FOLDER_IDS, approved_for_rag=settings.GOOGLE_DRIVE_APPROVED_FOR_RAG)
+    def from_text(cls, folder_ids, approved_for_rag):
+        """Build the settings from a comma-separated list of folder IDs."""
+        stripped = (value.strip() for value in (folder_ids or '').split(','))
+        return cls(folder_ids=tuple(dict.fromkeys(filter(None, stripped))), approved_for_rag=bool(approved_for_rag))
