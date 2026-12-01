@@ -10,6 +10,7 @@ from config.settings import (
 )
 
 OwnerUid = int | str
+ATTACHMENT_TYPE = 'attachment'
 
 _ATTACHMENTS: "OrderedDict[tuple[OwnerUid, str], dict[str, str]]" = OrderedDict()
 _LOCK = threading.Lock()
@@ -51,7 +52,7 @@ def attachment_chunks(session_id: str, *, owner_uid: OwnerUid) -> list[dict]:
         files = dict(_ATTACHMENTS.get(_key(session_id, owner_uid), {}))
     return [
         {'id': f'attachment:{name}:{index}', 'document': piece, 'score': 1.0,
-         'metadata': {'source': name, 'title': name, 'type': 'attachment'}}
+         'metadata': {'source': name, 'title': name, 'type': ATTACHMENT_TYPE}}
         for name, text in files.items()
         for index, piece in enumerate(_SPLITTER.split_text(text))
     ]

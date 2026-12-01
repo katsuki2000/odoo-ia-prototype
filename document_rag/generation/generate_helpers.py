@@ -6,6 +6,7 @@ import re
 from typing import Optional
 
 from core.schemas import SourceReference, source_display_title
+from document_rag.attachments.store import ATTACHMENT_TYPE
 
 logger = logging.getLogger(__name__)
 
@@ -58,9 +59,20 @@ def build_source_aliases(chunks: list) -> dict:
     return {f"S{i + 1}": chunk for i, chunk in enumerate(chunks)}
 
 
+def _attachment_note(chunk: dict) -> str:
+    """Line telling the model that a block comes from a file the user attached, with its name."""
+    meta = chunk.get("metadata") or {}
+    if meta.get("type") != ATTACHMENT_TYPE:
+        return ""
+    return f"(Fichier joint par l'utilisateur à cette conversation : {meta.get('title') or meta.get('source')})\n"
+
+
 def format_context(alias_map: dict) -> str:
     """Render the aliased chunks as the context block of the documentary prompt."""
-    return "".join(f"[Source {alias}]\n{chunk.get('document', '')}\n\n" for alias, chunk in alias_map.items())
+    return "".join(
+        f"[Source {alias}]\n{_attachment_note(chunk)}{chunk.get('document', '')}\n\n"
+        for alias, chunk in alias_map.items()
+    )
 
 
 def verify_used_sources(used_source_aliases: list, alias_map: dict) -> list:

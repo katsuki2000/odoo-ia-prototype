@@ -10,6 +10,8 @@ from pypdf import PdfWriter
 from config import settings
 from document_rag.attachments import reader, store
 from document_rag.attachments.reader import UnreadableAttachment, UnsupportedAttachment, read_attachment
+from document_rag.generation.generate_helpers import build_source_aliases, format_context
+from document_rag.generation.prompts import DOCUMENTARY_RAG_SYSTEM_PROMPT
 
 
 @pytest.fixture(autouse=True)
@@ -116,3 +118,15 @@ def test_removed_file_leaves_the_conversation():
     store.remove_attachment('s1', 'a.txt', owner_uid=7)
     store.remove_attachment('s1', 'unknown.txt', owner_uid=7)
     assert store.attachment_chunks('s1', owner_uid=7) == []
+
+
+def test_context_names_the_file_the_user_attached_and_only_that_one():
+    store.add_attachment('s1', 'notes.txt', 'Le code est 48213.', owner_uid=7)
+    drive_chunk = {'document': 'Guide de facturation', 'metadata': {'source': 'https://drive/x', 'title': 'Guide', 'type': 'document'}}
+    context = format_context(build_source_aliases(store.attachment_chunks('s1', owner_uid=7) + [drive_chunk]))
+    assert context.startswith("[Source S1]\n(Fichier joint par l'utilisateur à cette conversation : notes.txt)\nLe code est 48213.")
+    assert "[Source S2]\nGuide de facturation" in context
+
+
+def test_prompt_tells_the_model_what_a_file_attached_by_the_user_is():
+    assert "Fichier joint par l'utilisateur" in DOCUMENTARY_RAG_SYSTEM_PROMPT
