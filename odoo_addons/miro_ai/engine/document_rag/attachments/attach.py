@@ -18,7 +18,7 @@ class InvalidAttachment(ValueError):
 
 
 def attach_file(session_id: str, filename: str, content_base64: str, *, owner_uid: int) -> dict:
-    """Read a file and keep its text for the documentary answers of this conversation only."""
+    """Read a file and keep its content for the documentary answers of this conversation only."""
     if len(content_base64) > ATTACHMENT_MAX_BYTES * 4 // 3 + 4:
         raise AttachmentTooLarge(filename)
     try:
@@ -26,6 +26,6 @@ def attach_file(session_id: str, filename: str, content_base64: str, *, owner_ui
     except binascii.Error:
         raise InvalidAttachment(filename) from None
     name = PurePosixPath(filename.replace('\\', '/')).name
-    text = read_attachment(name, content)
-    truncated = add_attachment(session_id, name, text, owner_uid=owner_uid)
-    return {'name': name, 'characters': min(len(text), ATTACHMENT_MAX_CHARS), 'truncated': truncated}
+    attachment = read_attachment(name, content)
+    truncated = add_attachment(session_id, name, attachment, owner_uid=owner_uid)
+    return {'name': name, 'characters': min(len(attachment.text), ATTACHMENT_MAX_CHARS), 'truncated': truncated}

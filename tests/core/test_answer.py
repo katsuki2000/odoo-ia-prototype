@@ -6,6 +6,7 @@ from engine.core.graph.answer import answer_question
 from engine.core.schemas import AssistantResponse
 from engine.core.session import session_store
 from engine.document_rag.attachments import store
+from engine.document_rag.attachments.store import Attachment
 
 ANSWER = "engine.core.graph.answer"
 
@@ -35,9 +36,10 @@ def test_the_exchange_is_kept_in_the_conversation_of_its_owner():
 
 def test_the_files_attached_to_the_conversation_reach_the_graph():
     store._ATTACHMENTS.clear()
-    store.add_attachment("s1", "rules.txt", "first rule", owner_uid=7)
+    store.add_attachment("s1", "rules.txt", Attachment(text="first rule"), owner_uid=7)
     with patch(f"{ANSWER}.query_graph") as graph:
         graph.return_value = AssistantResponse(answer="a", confidence=0.5)
         _ask()
     assert [chunk["document"] for chunk in graph.call_args.kwargs["attachment_chunks"]] == ["first rule"]
+    assert [item.is_new for item in store._ATTACHMENTS[(7, "s1")].values()] == [False]
     store._ATTACHMENTS.clear()

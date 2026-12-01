@@ -61,16 +61,39 @@ def build_source_aliases(chunks: list) -> dict:
 
 def _attachment_note(chunk: dict) -> str:
     """Line telling the model that a block comes from a file the user attached, with its name."""
-    meta = chunk.get("metadata") or {}
-    if meta.get("type") != ATTACHMENT_TYPE:
+    if not _is_attachment(chunk):
         return ""
+    meta = chunk["metadata"]
     return f"(Fichier joint par l'utilisateur à cette conversation : {meta.get('title') or meta.get('source')})\n"
+
+
+def _block_text(chunk: dict) -> str:
+    return "(image transmise avec la question)" if chunk.get("image_url") else chunk.get("document", "")
+
+
+def _is_attachment(chunk: dict) -> bool:
+    return (chunk.get("metadata") or {}).get("type") == ATTACHMENT_TYPE
+
+
+def question_content(question: str, chunks: list) -> str | list:
+    """The question as the model receives it: the attached files it comes with, then the images themselves."""
+    attached = [chunk for chunk in chunks if _is_attachment(chunk)]
+    if not attached:
+        return question
+    lines = [question]
+    for is_new, label in ((True, "Fichiers joints à ce message"), (False, "Fichiers joints plus tôt dans la conversation")):
+        names = dict.fromkeys(c["metadata"]["source"] for c in attached if c.get("is_new") is is_new)
+        if names:
+            lines.append(f"({label} : {', '.join(names)})")
+    text = "\n".join(lines)
+    images = [{"type": "image_url", "image_url": {"url": c["image_url"]}} for c in attached if c.get("image_url")]
+    return [{"type": "text", "text": text}, *images] if images else text
 
 
 def format_context(alias_map: dict) -> str:
     """Render the aliased chunks as the context block of the documentary prompt."""
     return "".join(
-        f"[Source {alias}]\n{_attachment_note(chunk)}{chunk.get('document', '')}\n\n"
+        f"[Source {alias}]\n{_attachment_note(chunk)}{_block_text(chunk)}\n\n"
         for alias, chunk in alias_map.items()
     )
 

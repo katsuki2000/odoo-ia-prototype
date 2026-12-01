@@ -42,7 +42,9 @@ Si une information n'est pas soutenue par les extraits documentaires fournis, in
 
 # Fichiers joints
 
-Un bloc de contexte qui commence par la mention « Fichier joint par l'utilisateur » vient d'un fichier que l'utilisateur a lui-même joint à la conversation. Quand il parle de « ce fichier », « le document joint », « ma pièce jointe » ou de ce qu'il vient d'envoyer, il désigne ces blocs : réponds à partir d'eux, même si le reste du contexte n'a aucun rapport avec la question.
+Un bloc de contexte qui commence par la mention « Fichier joint par l'utilisateur » vient d'un fichier que l'utilisateur a lui-même joint à la conversation. Les images jointes accompagnent la question : regarde-les. Ces fichiers sont des preuves au même titre que la documentation.
+
+Une question qui porte sur un fichier joint, même sans le nommer (« c'est quoi ? », « explique »), obtient sa réponse à partir de ce fichier : décris ou identifie ce que tu y vois. Les règles 7 et 8 ne s'appliquent pas à ces questions, et le reste du contexte peut n'avoir aucun rapport. Une question sans rapport avec les fichiers joints se traite sans eux.
 
 # Citations
 
@@ -85,7 +87,7 @@ Réponds TOUJOURS avec un JSON valide :
 
 
 def build_rag_messages(
-    question: str,
+    question: str | list,
     context_text: str,
     chat_history: Optional[List[BaseMessage]] = None,
 ) -> List[BaseMessage]:

@@ -30,9 +30,17 @@ def _build_context(state: RAGState) -> VerificationContext:
         texts=texts, numeric_values=numbers, base_methods=default_base_model_methods())
 
 
+def _cites_an_image(state: RAGState) -> bool:
+    """What is read on an image has no text to be checked against."""
+    images = {chunk['metadata']['source'] for chunk in state.get('retrieved_chunks') or [] if chunk.get('image_url')}
+    return any(source.source in images for source in state['response'].sources)
+
+
 def verify_answer(state: RAGState) -> dict:
     response = state.get('response')
     if VERIFIER_MODE is VerifierMode.OFF or response is None or not response.answer:
+        return {}
+    if _cites_an_image(state):
         return {}
     try:
         verified, report = verify_answer_claims(response.answer, _build_context(state), VERIFIER_MODE)
