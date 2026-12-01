@@ -6,7 +6,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from api.routes import ask, attachments, ingestion, system, transcriptions
+from api.routes import ask, attachments, ingestion, system
 from api.auth import get_jwt_secret
 from config.settings import API_HOST, API_PORT, CORS_ALLOWED_ORIGINS, LOG_LEVEL
 from document_rag.ingestion.scheduler import INGESTION_STATUS, start_drive_sync_loop
@@ -46,7 +46,6 @@ app.include_router(system.router)
 app.include_router(ask.router)
 app.include_router(ingestion.router)
 app.include_router(attachments.router)
-app.include_router(transcriptions.router)
 
 
 if __name__ == '__main__':

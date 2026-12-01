@@ -1,8 +1,7 @@
-"""Attachment and transcription endpoints."""
+"""Attachment endpoints."""
 
 import base64
 import time
-from unittest.mock import patch
 
 import jwt
 import pytest
@@ -66,17 +65,3 @@ def test_detached_file_is_forgotten(client, headers):
     assert client.delete("/api/v1/sessions/s1/attachments/a.txt", headers=headers).status_code == 204
     assert store.attachment_chunks("s1", owner_uid=7) == []
 
-
-def test_speech_is_transcribed_in_the_interface_language(client, headers):
-    audio = base64.b64encode(b"audio").decode()
-    with patch("api.routes.transcriptions.transcribe", return_value="bonjour") as transcribe:
-        response = client.post("/api/v1/transcriptions", headers=headers, json={"audio_base64": audio, "language": "fr_FR"})
-    assert response.json() == {"text": "bonjour"}
-    transcribe.assert_called_once_with(b"audio", "fr")
-
-
-def test_unreadable_audio_is_refused(client, headers):
-    audio = base64.b64encode(b"audio").decode()
-    with patch("api.routes.transcriptions.transcribe", side_effect=ValueError):
-        response = client.post("/api/v1/transcriptions", headers=headers, json={"audio_base64": audio})
-    assert response.status_code == 422

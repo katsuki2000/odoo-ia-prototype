@@ -542,13 +542,6 @@ msgstr "%s est long : seul son début est utilisé."
 
 #. module: miro_ai
 #. odoo-javascript
-#: code:addons/miro_ai/static/src/js/miro_ai_labels.js:0
-#, python-format
-msgid "The microphone is not available."
-msgstr "Le microphone n'est pas disponible."
-
-#. module: miro_ai
-#. odoo-javascript
 #: code:addons/miro_ai/static/src/xml/miro_ai_assistant.xml:0
 #, python-format
 msgid "Remove this file"
@@ -560,13 +553,6 @@ msgstr "Retirer ce fichier"
 #, python-format
 msgid "Attach a file to this conversation"
 msgstr "Joindre un fichier à cette conversation"
-
-#. module: miro_ai
-#. odoo-javascript
-#: code:addons/miro_ai/static/src/xml/miro_ai_assistant.xml:0
-#, python-format
-msgid "Dictate your question"
-msgstr "Dicter votre question"
 
 #. module: miro_ai
 #. odoo-python
@@ -586,8 +572,8 @@ msgstr "Trop de fichiers sont joints à cette conversation."
 #. odoo-python
 #: code:addons/miro_ai/controllers/main.py:0
 #, python-format
-msgid "This file or recording is too large."
-msgstr "Ce fichier ou cet enregistrement est trop volumineux."
+msgid "This file is too large."
+msgstr "Ce fichier est trop volumineux."
 
 #. module: miro_ai
 #. odoo-python
@@ -609,10 +595,3 @@ msgstr "Aucun contenu lisible n'a été trouvé."
 #, python-format
 msgid "No file received."
 msgstr "Aucun fichier reçu."
-
-#. module: miro_ai
-#. odoo-python
-#: code:addons/miro_ai/controllers/main.py:0
-#, python-format
-msgid "No recording received."
-msgstr "Aucun enregistrement reçu."
