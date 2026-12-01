@@ -6496,3 +6496,10 @@ Date : 01/12/2026, branche `memoire-final`. Dernier numero lu avant ecriture : 2
 **Verification** : `pyflakes` sur le fichier : sans sortie. Tests non relances.
 **Non verifie** : `pytest tests -m "not integration" -n auto` ; comportement reel du planificateur sur une capture (`.scratch/diag_plan_2118.py`). **A la charge de pmm** : redemarrer le backend apres le pull.
 **Non commite volontairement** : les 74 suppressions de `todo/`, `odoo_addons/miro_offline`, `MiroAiController`, `MiroAiLog` (cf. 2116).
+
+
+## Section 2120 : Commit des 74 suppressions laissees en attente (journal, 01/12/2026)
+
+Date : 01/12/2026, branche `memoire-final`. Dernier numero lu avant ecriture : 2119. Sauvegarde : `.scratch/contexte.avant_2120.txt` ; code : `git diff`. **Mandat (pmm)** : « commiter quand meme » les suppressions non commitees depuis 2116.
+**Fait** : `git add -u` puis commit des 74 suppressions : fichiers de `todo/` (memoires et PDF de reference, presentations, `canevas_memoire.md`, `deploiement.md`, `speech*`, `AIDEredac`, `diagrammes/`, `screenshots/`, `v6.png`), `odoo_addons/miro_offline` (1 fichier suivi), `MiroAiController`, `MiroAiLog`. Les fichiers restent sur disque dans l'historique git (commits precedents) ; `todo/contexte.txt`, `rules.md` et `pratiques_odoo.md` sont conserves.
+**Non verifie** : que rien dans le code ou le README ne reference les fichiers retires (par ex. `todo/deploiement.md` cite en 2104 ; README) ; tests non relances.
