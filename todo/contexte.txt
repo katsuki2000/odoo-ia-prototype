@@ -6557,3 +6557,11 @@ Date : 01/12/2026, branche `feat/odoo-native`. Dernier numero lu avant ecriture 
 **Non verifie** : synchronisation reelle avec Drive ; affichage au navigateur.
 **A la charge de pmm** : `-u miro_ai` ; saisir les identifiants de dossiers (valeur de `GOOGLE_DRIVE_FOLDER_IDS` du `.env`) et cocher la case ; mettre un chemin absolu dans `GOOGLE_APPLICATION_CREDENTIALS` ; retirer `GOOGLE_DRIVE_*` du `.env`. Decocher la case arrete la synchro mais ne retire pas les documents deja indexes (comportement inchange).
 Commit : `refactor(miro_ai): configure the Drive corpus in the addon settings and drop the command line synchronization`.
+
+
+## Section 2117 : Retour sur feat/odoo-native apres la session de memoire-final (journal, 01/12/2026)
+
+Date : 01/12/2026, branche `feat/odoo-native` (HEAD `475d1845`). Dernier numero lu avant ecriture : 2115. Sauvegarde : `.scratch/contexte.avant_2117.txt`. **Mandat (pmm)** : « reviens a la branche de tout a l'heure » (apres les commits sur memoire-final, choix : 2 commits + journal).
+**Fait** : la section 2116 (retrait de la voix et correction des pieces jointes sur `memoire-final`) n'existe que dans le journal de cette autre branche (commits `3a38b6c5`, `930a4f2f`, `105bd976`, non pousses) ; le numero 2117 est choisi ici pour qu'elle ne soit pas ecrasee a la fusion. Checkout de `feat/odoo-native` : les 74 suppressions non commitees de `todo/` (et `miro_offline`, `MiroAiController`, `MiroAiLog`) ont suivi, aucun autre changement dans l'arbre.
+**Constat (verifie par grep)** : la correction des pieces jointes de 2116 n'est PAS dans cette branche : `engine/document_rag/generation/generate_helpers.py`, `prompts.py` et `miro_ai.js` ne contiennent pas « Fichier joint par ». Le defaut (formulations generiques comme « resume le fichier joint » ignorees, fichier qui reste dans la boite apres l'envoi) existe donc ici aussi. La voix est deja retiree ici (`03d9a24c`). Rien n'a ete porte : en attente de pmm.
+**Non verifie** : aucune execution dans cette section. Aucun commit pour ce journal.
