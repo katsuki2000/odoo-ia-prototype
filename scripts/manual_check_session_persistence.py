@@ -24,7 +24,7 @@ import uuid
 import jwt
 import requests
 
-from config.settings import API_HOST, API_PORT, JWT_SECRET, ODOO_DB
+from engine.config.settings import API_HOST, API_PORT, JWT_SECRET, ODOO_DB
 
 secret = JWT_SECRET
 if not secret or not ODOO_DB:

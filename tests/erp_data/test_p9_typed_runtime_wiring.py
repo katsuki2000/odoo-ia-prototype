@@ -4,18 +4,18 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from config.settings import ORM_CONFIDENCE_WITH_DATA, ORM_CONFIDENCE_WITHOUT_DATA
-from core.evidence import (
+from engine.config.settings import ORM_CONFIDENCE_WITH_DATA, ORM_CONFIDENCE_WITHOUT_DATA
+from engine.core.evidence import (
     EvidenceSourceType,
     collect_and_clear_evidence,
     make_evidence,
     record_evidence,
     start_evidence_collection,
 )
-from erp_data.connector.odoo_context import odoo_uid_ctx
-from erp_data.agent.orm_agent_helpers import QueryPlan, plan_orm_question, resolve_orm_tools
-from erp_data.agent.prompts import ORM_AGENT_SYSTEM_PROMPT, build_orm_agent_messages
-from erp_data.tools import read_tools
+from engine.erp_data.connector.odoo_context import odoo_uid_ctx
+from engine.erp_data.agent.orm_agent_helpers import QueryPlan, plan_orm_question, resolve_orm_tools
+from engine.erp_data.agent.prompts import ORM_AGENT_SYSTEM_PROMPT, build_orm_agent_messages
+from engine.erp_data.tools import read_tools
 
 
 @pytest.fixture(autouse=True)
@@ -69,7 +69,7 @@ def test_orm_prompt_requires_instance_schema_and_evidence():
 def test_orm_domain_schema_requires_triplets_and_rejects_object_leaves():
     from pydantic import ValidationError
 
-    from erp_data.tools.langchain_tools import search_count
+    from engine.erp_data.tools.langchain_tools import search_count
 
     schema = search_count.args_schema.model_json_schema()["properties"]["domain"]
     items = next(option["items"] for option in schema["anyOf"] if option.get("type") == "array")
@@ -101,7 +101,7 @@ def _plan(conditions, subject_scope="model"):
 
 
 def _tool(name):
-    from erp_data.tools import langchain_tools
+    from engine.erp_data.tools import langchain_tools
 
     tool = MagicMock()
     tool.name = name
@@ -111,7 +111,7 @@ def _tool(name):
 
 
 def test_domain_covers_the_plan_with_one_filter_per_condition():
-    from erp_data.agent.orm_agent_helpers import domain_covers_plan
+    from engine.erp_data.agent.orm_agent_helpers import domain_covers_plan
 
     plan = _plan(["posted", "unpaid"])
 
@@ -123,7 +123,7 @@ def test_domain_covers_the_plan_with_one_filter_per_condition():
 
 
 def test_a_subset_subject_needs_one_more_filter():
-    from erp_data.agent.orm_agent_helpers import domain_covers_plan
+    from engine.erp_data.agent.orm_agent_helpers import domain_covers_plan
 
     plan = _plan(["posted"], subject_scope="subset")
     subject = ("move_type", "=", "out_invoice")
@@ -133,7 +133,7 @@ def test_a_subset_subject_needs_one_more_filter():
 
 
 def test_domain_coverage_is_not_measured_without_a_plan_or_for_schema_tools():
-    from erp_data.agent.orm_agent_helpers import domain_covers_plan
+    from engine.erp_data.agent.orm_agent_helpers import domain_covers_plan
 
     assert domain_covers_plan(None, "search_count", {}) is False
     assert domain_covers_plan(_plan(["posted"]), "fields_get", {}) is False
@@ -141,7 +141,7 @@ def test_domain_coverage_is_not_measured_without_a_plan_or_for_schema_tools():
 
 
 def test_domain_schema_flattens_nested_fragments():
-    from erp_data.tools.langchain_tools import search_count
+    from engine.erp_data.tools.langchain_tools import search_count
 
     parsed = search_count.args_schema.model_validate({
         "model": "account.move",
@@ -155,7 +155,7 @@ def test_domain_schema_flattens_nested_fragments():
 
 
 def test_domain_schema_turns_boolean_words_and_empty_strings_into_odoo_values():
-    from erp_data.tools.langchain_tools import search_count
+    from engine.erp_data.tools.langchain_tools import search_count
 
     parsed = search_count.args_schema.model_validate({
         "model": "crm.lead",
@@ -166,7 +166,7 @@ def test_domain_schema_turns_boolean_words_and_empty_strings_into_odoo_values():
 
 
 def test_execute_tool_call_runs_a_domain_that_misses_a_condition_and_reports_it():
-    from erp_data.agent.orm_agent_helpers import execute_tool_call
+    from engine.erp_data.agent.orm_agent_helpers import execute_tool_call
 
     tool = _tool("search_count")
     name, arguments, observation, covers_plan = execute_tool_call(
@@ -181,7 +181,7 @@ def test_execute_tool_call_runs_a_domain_that_misses_a_condition_and_reports_it(
 
 
 def test_execute_tool_call_runs_a_domain_that_covers_the_plan():
-    from erp_data.agent.orm_agent_helpers import execute_tool_call
+    from engine.erp_data.agent.orm_agent_helpers import execute_tool_call
 
     tool = _tool("search_count")
     raw_args = {"model": "account.move", "domain": [list(POSTED), list(UNPAID)]}
@@ -197,7 +197,7 @@ def test_execute_tool_call_runs_a_domain_that_covers_the_plan():
 
 
 def test_execute_tool_call_tells_the_model_why_its_arguments_were_rejected():
-    from erp_data.agent.orm_agent_helpers import execute_tool_call
+    from engine.erp_data.agent.orm_agent_helpers import execute_tool_call
 
     tool = _tool("list_models")
     _name, _arguments, observation, covers_plan = execute_tool_call(
@@ -210,13 +210,13 @@ def test_execute_tool_call_tells_the_model_why_its_arguments_were_rejected():
 
 
 def test_condition_filters_is_no_longer_part_of_the_tool_contract():
-    from erp_data.tools.langchain_tools import TYPED_ORM_LANGCHAIN_TOOLS
+    from engine.erp_data.tools.langchain_tools import TYPED_ORM_LANGCHAIN_TOOLS
 
     assert all("condition_filters" not in tool.args for tool in TYPED_ORM_LANGCHAIN_TOOLS)
 
 
 def test_orm_prompt_documents_the_odoo_domain_shape():
-    from erp_data.agent.orm_agent_helpers import format_query_plan
+    from engine.erp_data.agent.orm_agent_helpers import format_query_plan
 
     assert "liste de triplets [champ, opérateur, valeur]" in ORM_AGENT_SYSTEM_PROMPT
     assert "N'envoie jamais une condition sous forme d'objet" in ORM_AGENT_SYSTEM_PROMPT
@@ -254,7 +254,7 @@ def test_orm_messages_state_the_active_company_only_when_known():
 def test_react_loop_tells_the_model_which_company_it_reads(monkeypatch):
     from langchain_core.messages import AIMessage
 
-    import erp_data.agent.orm_agent_node as node
+    import engine.erp_data.agent.orm_agent_node as node
 
     class FakeLlm:
         def bind_tools(self, _tools):
@@ -283,7 +283,7 @@ def test_query_planner_returns_structured_business_constraints(monkeypatch):
         result_kind="count",
         answer_language="français",
     )
-    monkeypatch.setattr("erp_data.agent.orm_agent_helpers.invoke_llm", lambda *_args: expected)
+    monkeypatch.setattr("engine.erp_data.agent.orm_agent_helpers.invoke_llm", lambda *_args: expected)
     plan, calls = plan_orm_question("Combien d'opportunités ouvertes ?", lambda **_kwargs: StructuredPlanner())
     assert plan == expected
     assert calls == 1
@@ -302,7 +302,7 @@ def test_query_planner_keeps_the_compound_subject_available_for_domain_mapping(m
         result_kind="count",
         answer_language="français",
     )
-    monkeypatch.setattr("erp_data.agent.orm_agent_helpers.invoke_llm", lambda *_args: raw_plan)
+    monkeypatch.setattr("engine.erp_data.agent.orm_agent_helpers.invoke_llm", lambda *_args: raw_plan)
     plan, calls = plan_orm_question(
         "Combien de factures clients sont publiées ?", lambda **_kwargs: StructuredPlanner()
     )
@@ -326,7 +326,7 @@ def test_query_planner_keeps_an_explicit_subject_condition(monkeypatch):
         result_kind="count",
         answer_language="English",
     )
-    monkeypatch.setattr("erp_data.agent.orm_agent_helpers.invoke_llm", lambda *_args: raw_plan)
+    monkeypatch.setattr("engine.erp_data.agent.orm_agent_helpers.invoke_llm", lambda *_args: raw_plan)
     plan, _calls = plan_orm_question(
         "How many posted customer invoices?", lambda **_kwargs: StructuredPlanner()
     )
@@ -336,7 +336,7 @@ def test_query_planner_keeps_an_explicit_subject_condition(monkeypatch):
 
 
 def test_search_count_wrapper_records_evidence_and_returns_json():
-    from erp_data.tools.langchain_tools import search_count
+    from engine.erp_data.tools.langchain_tools import search_count
 
     connector = MagicMock()
     connector.search_count.return_value = 42
@@ -357,7 +357,7 @@ def test_search_count_wrapper_records_evidence_and_returns_json():
 
 
 def test_name_search_wrapper_refuses_invalid_model():
-    from erp_data.tools.langchain_tools import name_search
+    from engine.erp_data.tools.langchain_tools import name_search
 
     token = odoo_uid_ctx.set(1)
     try:
@@ -371,7 +371,7 @@ def test_orm_agent_loop_allows_second_hop_after_tool_observation(monkeypatch):
     """Multi-hop: after a tool result, the LLM must get another turn (typed tools need it)."""
     from langchain_core.messages import AIMessage
 
-    import erp_data.agent.orm_agent_node as node
+    import engine.erp_data.agent.orm_agent_node as node
 
     class FakeLlm:
         def bind_tools(self, _tools):
@@ -417,7 +417,7 @@ def _run_loop_with_tool_outcome(
 ):
     from langchain_core.messages import AIMessage
 
-    import erp_data.agent.orm_agent_node as node
+    import engine.erp_data.agent.orm_agent_node as node
 
     class FakeLlm:
         def bind_tools(self, _tools):
@@ -458,7 +458,7 @@ def test_an_answer_after_only_refused_reads_is_replaced_by_the_explanation_and_c
 
 
 def test_the_fixed_message_replaces_the_answer_when_the_explanation_fails(monkeypatch):
-    from core.messages import NO_READ_ANSWER
+    from engine.core.messages import NO_READ_ANSWER
 
     out = _run_loop_with_tool_outcome(
         monkeypatch, "Ventes : ABC Corp 5000 EUR.", record_read=False, explanation="", observation=REFUSED,
@@ -498,7 +498,7 @@ def test_an_answer_after_a_successful_read_is_kept(monkeypatch):
 def test_a_clarifying_question_without_any_tool_call_is_kept(monkeypatch):
     from langchain_core.messages import AIMessage
 
-    import erp_data.agent.orm_agent_node as node
+    import engine.erp_data.agent.orm_agent_node as node
 
     class FakeLlm:
         def bind_tools(self, _tools):
@@ -514,7 +514,7 @@ def test_a_clarifying_question_without_any_tool_call_is_kept(monkeypatch):
 
 
 def test_an_answer_is_kept_when_the_read_domain_misses_a_plan_condition(monkeypatch):
-    from erp_data.agent.orm_agent_helpers import QueryPlan
+    from engine.erp_data.agent.orm_agent_helpers import QueryPlan
 
     plan = QueryPlan(
         subject="customer invoices", conditions=["posted", "unpaid"],
@@ -531,9 +531,9 @@ def test_an_answer_is_kept_when_the_read_domain_misses_a_plan_condition(monkeypa
 def test_repeated_query_refusals_stop_the_react_loop(monkeypatch):
     from langchain_core.messages import AIMessage
 
-    import erp_data.agent.orm_agent_node as node
-    from erp_data.agent.orm_agent_helpers import QueryPlan
-    from core.messages import NO_READ_ANSWER
+    import engine.erp_data.agent.orm_agent_node as node
+    from engine.erp_data.agent.orm_agent_helpers import QueryPlan
+    from engine.core.messages import NO_READ_ANSWER
 
     class FakeLlm:
         def bind_tools(self, _tools):
@@ -573,8 +573,8 @@ def test_repeated_query_refusals_stop_the_react_loop(monkeypatch):
 def test_contract_refusal_does_not_consume_backend_correction_attempt(monkeypatch):
     from langchain_core.messages import AIMessage
 
-    import erp_data.agent.orm_agent_node as node
-    from erp_data.agent.orm_agent_helpers import QueryPlan
+    import engine.erp_data.agent.orm_agent_node as node
+    from engine.erp_data.agent.orm_agent_helpers import QueryPlan
 
     class FakeLlm:
         def bind_tools(self, _tools):
@@ -648,7 +648,7 @@ def test_query_planner_prompt_makes_the_parent_of_a_for_each_question_the_subjec
 
     sent = []
     monkeypatch.setattr(
-        "erp_data.agent.orm_agent_helpers.invoke_llm",
+        "engine.erp_data.agent.orm_agent_helpers.invoke_llm",
         lambda _llm, messages: sent.extend(messages) or QueryPlan(
             subject="commandes", result_kind="list", answer_language="français"
         ),
@@ -658,7 +658,7 @@ def test_query_planner_prompt_makes_the_parent_of_a_for_each_question_the_subjec
 
 
 def test_refusal_prompt_forbids_data_and_technical_terms():
-    from erp_data.agent.prompts import build_orm_refusal_prompt
+    from engine.erp_data.agent.prompts import build_orm_refusal_prompt
 
     prompt = build_orm_refusal_prompt("Combien de biens ?", ["ORM read refused: model missing"])
     assert "Combien de biens ?" in prompt and "ORM read refused: model missing" in prompt
@@ -666,7 +666,7 @@ def test_refusal_prompt_forbids_data_and_technical_terms():
 
 
 def test_explain_refusals_returns_the_text_or_an_empty_string_on_llm_failure(monkeypatch):
-    import erp_data.agent.orm_agent_helpers as helpers
+    import engine.erp_data.agent.orm_agent_helpers as helpers
 
     monkeypatch.setattr(helpers, "_single_answer", lambda _prompt: "  Le modèle est introuvable.  ")
     assert helpers.explain_refusals("q", ["refused"]) == ("Le modèle est introuvable.", 1)
@@ -679,7 +679,7 @@ def test_explain_refusals_returns_the_text_or_an_empty_string_on_llm_failure(mon
 
 
 def test_fields_get_wrapper_shows_every_field_of_a_large_model():
-    from erp_data.tools.langchain_tools import fields_get
+    from engine.erp_data.tools.langchain_tools import fields_get
 
     connector = MagicMock()
     connector.fields_get.return_value = {
@@ -703,8 +703,8 @@ def test_fields_get_wrapper_shows_every_field_of_a_large_model():
 def test_an_empty_reply_is_sent_back_to_the_model_instead_of_becoming_the_answer(monkeypatch):
     from langchain_core.messages import AIMessage
 
-    import erp_data.agent.orm_agent_node as node
-    from erp_data.agent.prompts import EMPTY_REPLY_REMINDER
+    import engine.erp_data.agent.orm_agent_node as node
+    from engine.erp_data.agent.prompts import EMPTY_REPLY_REMINDER
 
     class FakeLlm:
         def bind_tools(self, _tools):
@@ -724,8 +724,8 @@ def test_an_empty_reply_is_sent_back_to_the_model_instead_of_becoming_the_answer
 def test_consecutive_empty_replies_stop_the_loop_and_trigger_the_synthesis(monkeypatch):
     from langchain_core.messages import AIMessage
 
-    import erp_data.agent.orm_agent_node as node
-    from config.settings import ORM_MAX_EMPTY_REPLIES
+    import engine.erp_data.agent.orm_agent_node as node
+    from engine.config.settings import ORM_MAX_EMPTY_REPLIES
 
     class FakeLlm:
         def bind_tools(self, _tools):
@@ -751,8 +751,8 @@ def test_consecutive_empty_replies_stop_the_loop_and_trigger_the_synthesis(monke
 def test_only_the_retry_after_an_empty_reply_runs_warmer_than_the_deterministic_loop(monkeypatch):
     from langchain_core.messages import AIMessage
 
-    import erp_data.agent.orm_agent_node as node
-    from config.settings import ORM_EMPTY_REPLY_RETRY_TEMPERATURE
+    import engine.erp_data.agent.orm_agent_node as node
+    from engine.config.settings import ORM_EMPTY_REPLY_RETRY_TEMPERATURE
 
     class FakeLlm:
         def __init__(self, temperature):
@@ -787,7 +787,7 @@ def test_only_the_retry_after_an_empty_reply_runs_warmer_than_the_deterministic_
     ],
 )
 def test_counting_rows_does_not_answer_a_question_about_a_total(kind, tools, expected):
-    from erp_data.agent.orm_agent_helpers import counted_instead_of_measured
+    from engine.erp_data.agent.orm_agent_helpers import counted_instead_of_measured
 
     plan = QueryPlan(subject="dépenses", result_kind=kind, answer_language="English")
     assert counted_instead_of_measured(plan, tools) is expected
@@ -804,7 +804,7 @@ def test_counting_rows_does_not_answer_a_question_about_a_total(kind, tools, exp
     ],
 )
 def test_counting_rows_does_not_answer_a_question_about_a_list(kind, tools, expected):
-    from erp_data.agent.orm_agent_helpers import counted_instead_of_listed
+    from engine.erp_data.agent.orm_agent_helpers import counted_instead_of_listed
 
     plan = QueryPlan(subject="commandes", result_kind=kind, answer_language="English")
     assert counted_instead_of_listed(plan, tools) is expected
@@ -818,9 +818,9 @@ def test_counting_rows_does_not_answer_a_question_about_a_list(kind, tools, expe
 def test_a_count_answer_is_sent_back_once_to_read_the_measure_or_the_rows(monkeypatch, kind, read_tool, reminder_name):
     from langchain_core.messages import AIMessage
 
-    import erp_data.agent.orm_agent_node as node
-    import erp_data.agent.prompts as prompts
-    from erp_data.agent.prompts import build_read_reminder_message
+    import engine.erp_data.agent.orm_agent_node as node
+    import engine.erp_data.agent.prompts as prompts
+    from engine.erp_data.agent.prompts import build_read_reminder_message
 
     reminder = getattr(prompts, reminder_name)
 
@@ -861,7 +861,7 @@ def test_a_count_answer_is_sent_back_once_to_read_the_measure_or_the_rows(monkey
     ],
 )
 def test_a_plan_expecting_data_needs_a_record_read(kind, tools, expected):
-    from erp_data.agent.orm_agent_helpers import answered_without_reading
+    from engine.erp_data.agent.orm_agent_helpers import answered_without_reading
 
     plan = QueryPlan(subject="factures", result_kind=kind, answer_language="English")
     assert answered_without_reading(plan, tools) is expected
@@ -871,8 +871,8 @@ def test_a_plan_expecting_data_needs_a_record_read(kind, tools, expected):
 def test_an_answer_without_any_read_is_sent_back_once_to_read(monkeypatch):
     from langchain_core.messages import AIMessage
 
-    import erp_data.agent.orm_agent_node as node
-    from erp_data.agent.prompts import NO_READ_REMINDER, build_read_reminder_message
+    import engine.erp_data.agent.orm_agent_node as node
+    from engine.erp_data.agent.prompts import NO_READ_REMINDER, build_read_reminder_message
 
     class FakeLlm:
         def bind_tools(self, _tools):
@@ -902,7 +902,7 @@ def test_an_answer_without_any_read_is_sent_back_once_to_read(monkeypatch):
 def test_a_concept_without_model_is_answered_as_unavailable_without_source(monkeypatch):
     from langchain_core.messages import AIMessage
 
-    import erp_data.agent.orm_agent_node as node
+    import engine.erp_data.agent.orm_agent_node as node
 
     class FakeLlm:
         def bind_tools(self, _tools):
@@ -940,7 +940,7 @@ def test_a_concept_without_model_is_answered_as_unavailable_without_source(monke
     assert result["timing"]["hop_count"] == 2
 
 def test_the_reminder_carries_the_question_so_it_is_not_taken_for_a_standing_instruction():
-    from erp_data.agent.prompts import NO_READ_REMINDER, build_read_reminder_message
+    from engine.erp_data.agent.prompts import NO_READ_REMINDER, build_read_reminder_message
 
     message = build_read_reminder_message("Quel est le dividende ?", NO_READ_REMINDER)
     assert message.startswith("Question de l'utilisateur : Quel est le dividende ?")
@@ -950,7 +950,7 @@ def test_the_reminder_carries_the_question_so_it_is_not_taken_for_a_standing_ins
 def test_the_reminder_to_read_is_sent_only_once(monkeypatch):
     from langchain_core.messages import AIMessage
 
-    import erp_data.agent.orm_agent_node as node
+    import engine.erp_data.agent.orm_agent_node as node
 
     class FakeLlm:
         def bind_tools(self, _tools):
@@ -969,7 +969,7 @@ def test_the_reminder_to_read_is_sent_only_once(monkeypatch):
 
 
 def test_plan_text_asks_for_the_question_language_with_untranslated_odoo_labels():
-    from erp_data.agent.orm_agent_helpers import format_query_plan
+    from engine.erp_data.agent.orm_agent_helpers import format_query_plan
 
     text = format_query_plan(QueryPlan(subject="expenses", result_kind="aggregate", answer_language="English"))
     assert "Langue de la réponse : English" in text
@@ -981,7 +981,7 @@ def test_prompt_forbids_a_currency_that_the_data_does_not_show():
 
 
 def test_domain_leaves_written_as_strings_are_parsed():
-    from erp_data.tools.langchain_tools import _coerce_domain
+    from engine.erp_data.tools.langchain_tools import _coerce_domain
 
     assert _coerce_domain(["['payment_type', '=', 'inbound']"]) == [["payment_type", "=", "inbound"]]
     assert _coerce_domain(["('state', '=', 'posted')"]) == [["state", "=", "posted"]]
@@ -992,7 +992,7 @@ def test_domain_leaves_written_as_strings_are_parsed():
 
 
 def test_fields_get_exposes_the_currency_field_and_the_prompt_uses_it():
-    from erp_data.connector.odoo_connector import FIELD_ATTRIBUTES
+    from engine.erp_data.connector.odoo_connector import FIELD_ATTRIBUTES
 
     assert "currency_field" in FIELD_ATTRIBUTES
     assert "currency_field" in ORM_AGENT_SYSTEM_PROMPT
@@ -1001,7 +1001,7 @@ def test_fields_get_exposes_the_currency_field_and_the_prompt_uses_it():
 
 
 def test_domain_leaves_written_as_flat_items_are_grouped():
-    from erp_data.tools.langchain_tools import _coerce_domain
+    from engine.erp_data.tools.langchain_tools import _coerce_domain
 
     assert _coerce_domain(["|", "state", "=", "draft", "state", "=", "sent"]) == [
         "|", ["state", "=", "draft"], ["state", "=", "sent"],
@@ -1020,7 +1020,7 @@ def test_prompt_asks_for_the_record_name_in_every_list_row():
 
 
 def test_prompt_reads_whole_lists_and_the_observation_limit_holds_them():
-    from config import settings
+    from engine.config import settings
 
     assert "lis toutes les lignes" in ORM_AGENT_SYSTEM_PROMPT
     assert "nombre raisonnable" not in ORM_AGENT_SYSTEM_PROMPT
@@ -1030,7 +1030,7 @@ def test_prompt_reads_whole_lists_and_the_observation_limit_holds_them():
 def _run_loop_with_unreachable_llm(monkeypatch, first_replies=()):
     from langchain_core.messages import AIMessage
 
-    import erp_data.agent.orm_agent_node as node
+    import engine.erp_data.agent.orm_agent_node as node
 
     class FakeLlm:
         def bind_tools(self, _tools):
@@ -1058,7 +1058,7 @@ def _run_loop_with_unreachable_llm(monkeypatch, first_replies=()):
 
 
 def test_an_unreachable_model_gets_its_own_message_not_the_no_data_one(monkeypatch):
-    from core.messages import LLM_UNAVAILABLE_ANSWER, NO_DATA_ANSWER
+    from engine.core.messages import LLM_UNAVAILABLE_ANSWER, NO_DATA_ANSWER
 
     out, _ = _run_loop_with_unreachable_llm(monkeypatch)
     response = out["response"]
@@ -1073,7 +1073,7 @@ def test_an_unreachable_model_gets_its_own_message_not_the_no_data_one(monkeypat
 def test_a_model_lost_after_a_successful_read_cites_no_source_and_says_so(monkeypatch):
     from langchain_core.messages import AIMessage
 
-    from core.messages import LLM_UNAVAILABLE_ANSWER
+    from engine.core.messages import LLM_UNAVAILABLE_ANSWER
 
     first = [AIMessage(content="", tool_calls=[{"name": "search_read", "args": {}, "id": "tc1"}])]
     out, _ = _run_loop_with_unreachable_llm(monkeypatch, first_replies=first)

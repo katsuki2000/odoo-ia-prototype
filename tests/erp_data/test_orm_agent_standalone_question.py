@@ -1,9 +1,9 @@
 from unittest.mock import patch
 
-from core.schemas import AssistantResponse
-from erp_data.agent.orm_agent_node import orm_agent_loop
+from engine.core.schemas import AssistantResponse
+from engine.erp_data.agent.orm_agent_node import orm_agent_loop
 
-NODE = 'erp_data.agent.orm_agent_node'
+NODE = 'engine.erp_data.agent.orm_agent_node'
 STANDALONE = 'Combien a-t-on dépensé le mois dernier en achats ?'
 
 

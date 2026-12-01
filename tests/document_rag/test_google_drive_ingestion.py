@@ -8,8 +8,8 @@ from types import SimpleNamespace
 import unittest
 from urllib.parse import parse_qs, urlsplit
 
-from document_rag.ingestion import google_drive as drive
-from document_rag.ingestion.google_drive_sync import refresh_documents, synchronize_google_drive
+from engine.document_rag.ingestion import google_drive as drive
+from engine.document_rag.ingestion.google_drive_sync import refresh_documents, synchronize_google_drive
 
 
 

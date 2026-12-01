@@ -6,7 +6,7 @@ from dotenv import load_dotenv
 load_dotenv()
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from core.graph.graph import query_graph
+from engine.core.graph.graph import query_graph
 from langchain_core.messages import HumanMessage, AIMessage
 
 logging.basicConfig(level=logging.ERROR)

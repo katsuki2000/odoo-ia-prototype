@@ -13,7 +13,7 @@ from pathlib import Path
 project_root = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(project_root))
 
-from config import settings
+from engine.config import settings
 from evaluation import run_store, settings as eval_settings
 from evaluation.bench_common import (
     contains_fact,
@@ -31,7 +31,7 @@ from evaluation.erp_expectations import NotApplicable, compute_expected
 from evaluation.erp_model_worker import run_question as run_question_worker
 from evaluation.odoo_auth import authenticate_odoo
 from evaluation.preflight import BackendUnavailable, probe_llm
-from erp_data.connector.odoo_connector import OdooConnectorError
+from engine.erp_data.connector.odoo_connector import OdooConnectorError
 
 QUESTIONS_PATH = project_root / "evaluation" / "data" / "erp_eval_questions.json"
 RESULTS_PATH = project_root / "captures" / "erp_model_eval.jsonl"
@@ -87,7 +87,7 @@ def _run_isolated_question(question, uid, password, model, reasoning_effort, tim
     result_queue = context.Queue()
     process = context.Process(
         target=run_question_worker,
-        args=(question, uid, password, settings.ODOO_DB, model, reasoning_effort, result_queue, company_id, company_ids),
+        args=(question, uid, settings.ODOO_DB, model, reasoning_effort, result_queue, company_id, company_ids),
     )
     try:
         process.start()

@@ -12,7 +12,7 @@ import os
 import tempfile
 import unittest
 
-from document_rag.ingestion.wiki_loader import WikiLoader
+from engine.document_rag.ingestion.wiki_loader import WikiLoader
 
 
 class TestWikiLoader(unittest.TestCase):

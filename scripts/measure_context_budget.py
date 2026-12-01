@@ -218,7 +218,7 @@ def main() -> int:
     print(f"[config] window={window} tokens ({source})")
 
     questions = load_questions(args.ids, args.all)
-    from core.graph.graph import query_graph  # imported late: loads .env and the graph
+    from engine.core.graph.graph import query_graph  # imported late: loads .env and the graph
 
     recorder = Recorder()
     install_probe(recorder)

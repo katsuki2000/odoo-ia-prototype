@@ -2,11 +2,10 @@ import logging
 
 import pytest
 
-from config.settings import QUESTION_PREVIEW_CHARS
-from core.graph import graph as graph_module
-from core.schemas import AssistantResponse
-from erp_data.connector.odoo_context import (
-    odoo_api_key_ctx,
+from engine.config.settings import QUESTION_PREVIEW_CHARS
+from engine.core.graph import graph as graph_module
+from engine.core.schemas import AssistantResponse
+from engine.erp_data.connector.odoo_context import (
     odoo_company_id_ctx,
     odoo_company_ids_ctx,
     odoo_db_ctx,
@@ -17,7 +16,7 @@ from erp_data.connector.odoo_context import (
 
 def _identity():
     return (
-        odoo_uid_ctx.get(), odoo_api_key_ctx.get(), odoo_company_id_ctx.get(),
+        odoo_uid_ctx.get(), odoo_company_id_ctx.get(),
         odoo_company_ids_ctx.get(), odoo_db_ctx.get(),
     )
 
@@ -54,25 +53,25 @@ def test_graph_is_compiled_once(monkeypatch):
 
 
 def test_identity_is_bound_during_the_call_and_reset_after(fake_graph):
-    response = graph_module.query_graph('q', 'system', uid=7, api_key='key', company_id=2, db='shop')
+    response = graph_module.query_graph('q', 'system', uid=7, company_id=2, db='shop')
     assert response.answer == 'ok'
-    assert fake_graph.identities == [(7, 'key', 2, [2], 'shop')]
-    assert _identity() == (None, None, None, None, None)
+    assert fake_graph.identities == [(7, 2, [2], 'shop')]
+    assert _identity() == (None, None, None, None)
 
 
 def test_pipeline_failure_reaches_the_caller_and_identity_is_reset(fake_graph):
     fake_graph.failure = ConnectionError('inference server down')
     with pytest.raises(ConnectionError):
-        graph_module.query_graph('q', 'system', uid=7, api_key='key', company_id=2, db='shop')
-    assert _identity() == (None, None, None, None, None)
+        graph_module.query_graph('q', 'system', uid=7, company_id=2, db='shop')
+    assert _identity() == (None, None, None, None)
 
 
 def test_nested_request_does_not_inherit_the_outer_identity():
-    with request_identity(1, 'outer', 3, [3, 4], 'outer_db'):
-        with request_identity(None, None):
-            assert _identity() == (None, None, None, None, None)
-        assert _identity() == (1, 'outer', 3, [3, 4], 'outer_db')
-    assert _identity() == (None, None, None, None, None)
+    with request_identity(1, 3, [3, 4], 'outer_db'):
+        with request_identity(None):
+            assert _identity() == (None, None, None, None)
+        assert _identity() == (1, 3, [3, 4], 'outer_db')
+    assert _identity() == (None, None, None, None)
 
 
 def test_the_question_is_logged_truncated(fake_graph, caplog):

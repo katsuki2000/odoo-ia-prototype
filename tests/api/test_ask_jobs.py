@@ -9,7 +9,7 @@ from api.routes import ask as routes_ask
 from api.ask_jobs import AskJobStore, DuplicateJobError, JobCapacityError
 from api.auth import get_current_user
 from api.schemas import AskResponseV1
-from core.schemas import AssistantResponse
+from engine.core.schemas import AssistantResponse
 
 JOB_ID = "a" * 32
 OTHER_JOB_ID = "b" * 32

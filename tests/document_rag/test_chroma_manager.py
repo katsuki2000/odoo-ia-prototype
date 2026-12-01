@@ -18,8 +18,8 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from document_rag.vectorstore.chroma_helpers import clean_metadata
-from document_rag.vectorstore.chroma_manager import ChromaManager
+from engine.document_rag.vectorstore.chroma_helpers import clean_metadata
+from engine.document_rag.vectorstore.chroma_manager import ChromaManager
 
 
 class TestChromaManager(unittest.TestCase):
@@ -277,8 +277,8 @@ def test_clients_of_the_same_path_are_never_created_concurrently(tmp_path):
         return MagicMock()
 
     with (
-        patch("document_rag.vectorstore.chroma_manager.chromadb.PersistentClient", side_effect=slow_client),
-        patch("document_rag.vectorstore.chroma_manager.resolve_embedding_function"),
+        patch("engine.document_rag.vectorstore.chroma_manager.chromadb.PersistentClient", side_effect=slow_client),
+        patch("engine.document_rag.vectorstore.chroma_manager.resolve_embedding_function"),
     ):
         threads = [Thread(target=ChromaManager, kwargs={"db_path": tmp_path}) for _ in range(4)]
         for thread in threads:

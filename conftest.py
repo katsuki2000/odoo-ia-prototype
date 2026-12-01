@@ -7,15 +7,15 @@ except by tests marked integration.
 
 import pytest
 
-from config import settings
+from engine.config import settings
 
 UNREACHABLE_ODOO_URL = "http://127.0.0.1:9"
 EMBEDDING_PROBE_TIMEOUT_SECONDS = 5
 
 def _embedding_server_error():
     """Return the failure of one real embedding call, or None when the server answers."""
-    from config import settings
-    from document_rag.vectorstore.embedding_functions import OllamaEmbeddingFunction
+    from engine.config import settings
+    from engine.document_rag.vectorstore.embedding_functions import OllamaEmbeddingFunction
 
     try:
         OllamaEmbeddingFunction(
@@ -53,7 +53,7 @@ def offline_odoo_runtime():
 
 @pytest.fixture(autouse=True)
 def _no_reasoning_trace_file(monkeypatch):
-    monkeypatch.setattr("core.session.reasoning_trace_logger.REASONING_TRACE_ENABLED", False)
+    monkeypatch.setattr("engine.core.session.reasoning_trace_logger.REASONING_TRACE_ENABLED", False)
 
 
 @pytest.fixture(autouse=True)

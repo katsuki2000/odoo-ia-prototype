@@ -2,8 +2,8 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from core.session import reasoning_trace_logger as module
-from core.session.reasoning_trace_logger import ReasoningTraceLogger, finish_branch
+from engine.core.session import reasoning_trace_logger as module
+from engine.core.session.reasoning_trace_logger import ReasoningTraceLogger, finish_branch
 
 
 @pytest.fixture

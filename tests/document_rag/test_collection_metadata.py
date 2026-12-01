@@ -1,5 +1,5 @@
-from config.settings import DOCS_COLLECTION_NAME
-from document_rag.vectorstore.chroma_manager import COLLECTION_METADATA, ChromaManager
+from engine.config.settings import DOCS_COLLECTION_NAME
+from engine.document_rag.vectorstore.chroma_manager import COLLECTION_METADATA, ChromaManager
 
 
 def test_new_collection_carries_only_the_shared_metadata(tmp_path):

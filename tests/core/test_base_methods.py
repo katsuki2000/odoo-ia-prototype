@@ -2,7 +2,7 @@
 
 import logging
 
-from core.verification.base_methods import load_base_model_methods
+from engine.core.verification.base_methods import load_base_model_methods
 
 
 def test_methods_come_from_the_model_classes_only(tmp_path):

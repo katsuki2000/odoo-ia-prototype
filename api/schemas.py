@@ -4,7 +4,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
-from core.schemas import QueryRoute
+from engine.core.schemas import QueryRoute
 
 
 class AskRequestV1(BaseModel):

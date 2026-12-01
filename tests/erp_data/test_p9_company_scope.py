@@ -4,18 +4,18 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from erp_data.connector.odoo_context import (
-    odoo_api_key_ctx,
+from engine.erp_data.connector import odoo_connector
+from engine.erp_data.connector.odoo_context import (
     odoo_company_id_ctx,
     odoo_company_ids_ctx,
     odoo_uid_ctx,
 )
-from erp_data.connector.odoo_connector import OdooConnector
-from erp_data.runtime.errors import OrmRuntimeError
-from erp_data.runtime.identity import resolve_company_scope
-from erp_data.tools import read_tools
-from erp_data.tools.read_tools import orm_search_count
-from erp_data.runtime.validation import assert_domain_within_companies
+from engine.erp_data.connector.odoo_connector import OdooConnector
+from engine.erp_data.runtime.errors import OrmRuntimeError
+from engine.erp_data.runtime.identity import resolve_company_scope
+from engine.erp_data.tools import read_tools
+from engine.erp_data.tools.read_tools import orm_search_count
+from engine.erp_data.runtime.validation import assert_domain_within_companies
 
 
 def test_resolve_company_scope_defaults_ids_to_active():
@@ -80,27 +80,24 @@ def test_search_count_refuses_domain_outside_scope():
         odoo_company_ids_ctx.reset(cids_t)
 
 
-def test_connector_injects_allowed_company_ids():
-    connector = OdooConnector(url="http://odoo.invalid", db="test", password="secret")
-    recorder = MagicMock()
-    recorder.execute_kw.return_value = 0
-    connector.models = recorder
-    key_t = odoo_api_key_ctx.set("request-user-api-key")
+def test_connector_injects_allowed_company_ids(monkeypatch):
+    execute = MagicMock(return_value=0)
+    monkeypatch.setattr(odoo_connector, "_execute", execute)
+    connector = OdooConnector(db="test")
     cid_t = odoo_company_id_ctx.set(5)
     cids_t = odoo_company_ids_ctx.set([5])
     try:
         connector.search_count(3, "res.partner", [])
     finally:
-        odoo_api_key_ctx.reset(key_t)
         odoo_company_id_ctx.reset(cid_t)
         odoo_company_ids_ctx.reset(cids_t)
 
-    kwargs = recorder.execute_kw.call_args[0][6]
+    kwargs = execute.call_args[0][5]
     assert kwargs["context"] == {"allowed_company_ids": [5]}
 
 
 def test_connector_puts_the_active_company_first():
-    connector = OdooConnector(url="http://odoo.invalid", db="test", password="secret")
+    connector = OdooConnector(db="test")
     cid_t = odoo_company_id_ctx.set(3)
     cids_t = odoo_company_ids_ctx.set([1, 3, 7])
     try:

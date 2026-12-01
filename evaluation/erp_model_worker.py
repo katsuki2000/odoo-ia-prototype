@@ -26,8 +26,8 @@ def describe_tool_call(name, arguments, observation, covers_plan=None, row_count
     """Benchmark record of a tool call: its arguments, the error when it was refused or unknown, the number of
     rows it returned, and for a successful domain read whether its domain holds a filter per plan requirement
     (absent for other calls, where the measure does not apply)."""
-    from config import settings
-    from erp_data.agent.orm_agent_helpers import DOMAIN_QUERY_TOOLS
+    from engine.config import settings
+    from engine.erp_data.agent.orm_agent_helpers import DOMAIN_QUERY_TOOLS
 
     call = {"name": name, "status": classify_tool_observation(observation), "args": arguments}
     if row_count is not None:
@@ -39,14 +39,14 @@ def describe_tool_call(name, arguments, observation, covers_plan=None, row_count
     return call
 
 
-def run_question(question, uid, api_key, db, model, reasoning_effort, result_queue, company_id=None, company_ids=None):
+def run_question(question, uid, db, model, reasoning_effort, result_queue, company_id=None, company_ids=None):
     """Execute one question and return only benchmark-safe metadata to the parent."""
-    from config import settings
-    from erp_data.connector.odoo_context import request_identity
-    import erp_data.agent.orm_agent_helpers as helpers
-    import erp_data.agent.orm_agent_node as agent
+    from engine.config import settings
+    from engine.erp_data.connector.odoo_context import request_identity
+    import engine.erp_data.agent.orm_agent_helpers as helpers
+    import engine.erp_data.agent.orm_agent_node as agent
     from evaluation.ollama_server import model_override
-    from core.evidence import peek_turn_evidence, start_evidence_collection
+    from engine.core.evidence import peek_turn_evidence, start_evidence_collection
 
     tool_calls = []
     llm_errors = []
@@ -93,7 +93,7 @@ def run_question(question, uid, api_key, db, model, reasoning_effort, result_que
 
     try:
         with ExitStack() as stack:
-            stack.enter_context(request_identity(uid, api_key, company_id=company_id, company_ids=company_ids, db=db))
+            stack.enter_context(request_identity(uid, company_id=company_id, company_ids=company_ids, db=db))
             stack.enter_context(patch.object(agent, "execute_tool_call", tracked_tool_call))
             stack.enter_context(patch.object(agent, "plan_orm_question", tracked_plan))
             stack.enter_context(patch.object(

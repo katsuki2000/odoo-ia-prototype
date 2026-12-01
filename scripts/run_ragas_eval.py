@@ -23,7 +23,7 @@ from ragas.metrics.collections import AnswerRelevancy, Faithfulness
 project_root = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(project_root))
 
-import config.settings as settings
+import engine.config.settings as settings
 from evaluation import run_store
 from evaluation.bench_common import mean, pct
 from evaluation.settings import RAGAS_JUDGE_MAX_TOKENS

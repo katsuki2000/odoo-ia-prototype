@@ -4,10 +4,10 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from erp_data.connector.odoo_context import odoo_described_models_ctx, odoo_uid_ctx, request_identity
-from erp_data.tools import langchain_tools, read_tools
-from erp_data.runtime.errors import OrmRuntimeError, SchemaNotReadError
-from erp_data.tools.read_tools import (
+from engine.erp_data.connector.odoo_context import odoo_described_models_ctx, odoo_uid_ctx, request_identity
+from engine.erp_data.tools import langchain_tools, read_tools
+from engine.erp_data.runtime.errors import OrmRuntimeError, SchemaNotReadError
+from engine.erp_data.tools.read_tools import (
     orm_fields_get,
     orm_name_search,
     orm_read,
@@ -26,7 +26,7 @@ def _request_scope():
     connector.fields_get.return_value = _FIELDS
     read_tools._connector = connector
     read_tools._field_cache.clear()
-    with request_identity(7, "key"):
+    with request_identity(7):
         yield connector
     read_tools._connector = None
     read_tools._field_cache.clear()
@@ -96,7 +96,7 @@ def test_reads_by_id_and_name_resolution_need_no_description(_request_scope):
 
 def test_each_request_starts_with_no_model_described():
     orm_fields_get("account.move")
-    with request_identity(7, "key"):
+    with request_identity(7):
         assert odoo_described_models_ctx.get() == set()
         with pytest.raises(OrmRuntimeError, match="not read yet"):
             orm_search_count("account.move")

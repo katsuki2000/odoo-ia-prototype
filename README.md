@@ -75,7 +75,7 @@ Copy the example configuration or create your `.env`:
 cp .env.example .env
 ```
 
-The `.env` holds **secrets, service addresses, and paths that vary by machine or deployment** (for example, the Odoo installation and addon locations). Application behavior, model choices, thresholds, and limits remain constants in `config/settings.py`.
+The `.env` holds **secrets, service addresses, and paths that vary by machine or deployment** (for example, the Odoo installation and addon locations). Application behavior, model choices, thresholds, and limits remain constants in `engine/config/settings.py`.
 
 **Inference server (Ollama / vLLM)**: there is no implicit server; set the address of the target in `.env` (an unset address makes the application refuse to start the LLM client):
 ```dotenv
@@ -142,7 +142,7 @@ python3 odoo-bin -c odoo.conf -d odoo-dev -i maintenance --stop-after-init
 
 ### Step 9 : Synchronize the documents into the vector store (ChromaDB)
 
-The documents live in the approved Google Drive folders (subfolders included; PDF, markdown, text and docx files, Google Docs are exported to docx). The API synchronizes them into the vector store at startup, then every 5 minutes (`sync_interval` in `config/google_drive.py`): new and changed files are added, and the chunks of files that left the approved folders are removed. It needs `GOOGLE_DRIVE_FOLDER_IDS`, `GOOGLE_DRIVE_APPROVED_FOR_RAG=true` and the read-only credentials (`GOOGLE_APPLICATION_CREDENTIALS`) in `.env`; without them the documentation mode has no source.
+The documents live in the approved Google Drive folders (subfolders included; PDF, markdown, text and docx files, Google Docs are exported to docx). The API synchronizes them into the vector store at startup, then every 5 minutes (`sync_interval` in `engine/config/google_drive.py`): new and changed files are added, and the chunks of files that left the approved folders are removed. It needs `GOOGLE_DRIVE_FOLDER_IDS`, `GOOGLE_DRIVE_APPROVED_FOR_RAG=true` and the read-only credentials (`GOOGLE_APPLICATION_CREDENTIALS`) in `.env`; without them the documentation mode has no source.
 
 Each cycle updates `last_ingestion_time` in `GET /api/v1/ingestion/status`; `ingestion.log` only receives a `drive_sync` event when something changed or failed.
 
@@ -174,7 +174,7 @@ Odoo is available at **http://localhost:8069**
 ```bash
 cd ~/odoo-ia-prototype
 source .venv/bin/activate
-uvicorn api.main:app --host 0.0.0.0 --port 8000 --reload
+PYTHONPATH=odoo_addons/miro_ai uvicorn api.main:app --host 0.0.0.0 --port 8000 --reload
 ```
 
 The API is available at:
@@ -189,7 +189,7 @@ Once both services are running:
 3. The AI assistant drawer opens, automatically contextualized to the current model and record.
 4. Ask your questions in natural language.
 5. In *From the documents* mode, the paperclip attaches a PDF, DOCX, TXT or MD file (or a PNG, JPG or WEBP image; 5 MB at most, 3 per conversation, first 12 000 characters read; the first 5 pages of a scanned PDF are read by OCR and images are transcribed by the vision model) to the current conversation only: it is not indexed and disappears with the backend session.
-6. The microphone dictates the question: the audio is transcribed locally by faster-whisper (`STT_MODEL` in `config/settings.py`, downloaded on first use) and the text is left in the question box for review. The browser requires HTTPS or `localhost` to open the microphone.
+6. The microphone dictates the question: the audio is transcribed locally by faster-whisper (`STT_MODEL` in `engine/config/settings.py`, downloaded on first use) and the text is left in the question box for review. The browser requires HTTPS or `localhost` to open the microphone.
 
 ---
 
@@ -231,80 +231,81 @@ odoo-ia-prototype/
 │   ├── schemas.py                  #   Pydantic request/response models
 │   ├── language.py                 #   Language detection
 │   └── public_errors.py            #   Error response formatting
-├── config/                         # Deployment settings and constants
-│   ├── settings.py                 #   Central configuration
-│   ├── google_drive.py             #   Drive corpus settings
-│   └── odoo_credentials.py         #   Odoo connection helpers
-├── core/
-│   ├── graph/                      #   Main LangGraph pipeline, routing, verification
-│   │   ├── graph.py                #     Graph definition and entry point
-│   │   ├── graph_nodes.py          #     Node implementations
-│   │   └── verify_node.py          #     Answer verification node
-│   ├── verification/               #   Claim extraction, checking, sentence analysis
-│   │   ├── extractors.py           #     Number, XML ID, method call extractors
-│   │   ├── checkers.py             #     Claim verifiers
-│   │   ├── verifier.py             #     Verification orchestrator
-│   │   ├── base_methods.py         #     Known ORM method registry
-│   │   ├── context.py              #     Verification context
-│   │   └── sentence_bounds.py      #     Sentence boundary detection
-│   ├── session/                    #   Session persistence, reasoning traces
-│   ├── evidence.py                 #   Observation evidence collection
-│   ├── llm.py                      #   LLM client factory
-│   ├── schemas.py                  #   Core data schemas
-│   ├── speech.py                   #   Local speech-to-text (faster-whisper)
-│   └── state.py                    #   Graph state definition
-├── document_rag/                   # Documentary RAG pipeline
-│   ├── attachments/                #   Files attached to a conversation (reading, ephemeral store)
-│   ├── ingestion/                  #   Document loading and chunking
-│   │   ├── pdf_loader.py           #     PDF loading with OCR fallback
-│   │   ├── document_loader.py      #     Multi-format loader dispatcher
-│   │   ├── docx_reader.py          #     DOCX to markdown
-│   │   ├── wiki_loader.py          #     Wiki/markdown loading
-│   │   ├── file_formats.py         #     Format detection
-│   │   ├── scan_root.py            #     Source path computation
-│   │   ├── google_drive.py         #     Drive API client
-│   │   ├── google_drive_sync.py    #     Full Drive sync logic
-│   │   ├── google_drive_cli.py     #     CLI for Drive sync
-│   │   ├── scheduler.py            #     Periodic sync scheduling
-│   │   ├── periodic.py             #     Periodic run wrapper
-│   │   └── logging_utils.py        #     Ingestion logging
-│   ├── vectorstore/                #   Vector store management
-│   │   ├── chroma_manager.py       #     ChromaDB collection management
-│   │   ├── chroma_helpers.py       #     Chroma utility functions
-│   │   └── embedding_functions.py  #     Ollama embedding wrapper
-│   ├── retrieval/                  #   Search and ranking
-│   │   ├── search.py               #     Main search orchestration
-│   │   ├── search_hybrid.py        #     Hybrid vector + BM25 search
-│   │   ├── search_contiguous.py    #     Contiguous chunk expansion
-│   │   ├── search_ranking.py       #     Result ranking (RRF)
-│   │   ├── bm25_index.py           #     BM25 lexical index
-│   │   └── drive_guard.py          #     Drive availability guard
-│   └── generation/                 #   LLM answer generation
-│       ├── generate_node.py        #     LangGraph documentary node
-│       ├── generate_helpers.py     #     Source aliasing, confidence, verification
-│       └── prompts.py              #     RAG system prompts
-├── erp_data/                       # Odoo ERP data querying
-│   ├── connector/                  #   Odoo connection layer
-│   │   ├── odoo_connector.py       #     XML-RPC Odoo connection
-│   │   └── odoo_context.py         #     User identity and company context
-│   ├── runtime/                    #   Security boundary & execution sandbox
-│   │   ├── discovery.py            #     Model/field schema discovery
-│   │   ├── identity.py             #     User identity enforcement
-│   │   ├── validation.py           #     Input validation
-│   │   ├── errors.py               #     Runtime error types
-│   │   └── types.py                #     Type definitions
-│   ├── tools/                      #   Typed read-only ORM tools
-│   │   ├── read_tools.py           #     ORM read operations
-│   │   └── langchain_tools.py      #     LangChain tool wrappers
-│   └── agent/                      #   ERP agent
-│       ├── orm_agent_node.py       #     LangGraph ORM agent node
-│       ├── orm_agent_helpers.py    #     Agent utilities (plan, synthesis)
-│       └── prompts.py              #     ERP system prompts
 ├── evaluation/                     # Model comparison and benchmarking
 │   ├── settings.py                 #   Settings read by benchmarks and scripts only
 │   └── data/                       #   Question banks (JSON)
 ├── odoo_addons/miro_ai/            # Odoo 17 module
-│   ├── __manifest__.py             #   Module manifest (v17.0.1.0.2)
+│   ├── __manifest__.py             #   Module manifest (v17.0.1.0.3)
+│   ├── requirements.txt            #   Python dependencies of the engine (checked against the manifest by a test)
+│   ├── engine/                     #   AI engine, relative imports only (importable as `engine` outside Odoo)
+│   │   ├── config/                         # Deployment settings and constants
+│   │   │   ├── settings.py                 #   Central configuration
+│   │   │   └── google_drive.py             #   Drive corpus settings
+│   │   ├── core/
+│   │   │   ├── graph/                      #   Main LangGraph pipeline, routing, verification
+│   │   │   │   ├── graph.py                #     Graph definition and entry point
+│   │   │   │   ├── graph_nodes.py          #     Node implementations
+│   │   │   │   └── verify_node.py          #     Answer verification node
+│   │   │   ├── verification/               #   Claim extraction, checking, sentence analysis
+│   │   │   │   ├── extractors.py           #     Number, XML ID, method call extractors
+│   │   │   │   ├── checkers.py             #     Claim verifiers
+│   │   │   │   ├── verifier.py             #     Verification orchestrator
+│   │   │   │   ├── base_methods.py         #     Known ORM method registry
+│   │   │   │   ├── context.py              #     Verification context
+│   │   │   │   └── sentence_bounds.py      #     Sentence boundary detection
+│   │   │   ├── session/                    #   Session persistence, reasoning traces
+│   │   │   ├── evidence.py                 #   Observation evidence collection
+│   │   │   ├── llm.py                      #   LLM client factory
+│   │   │   ├── schemas.py                  #   Core data schemas
+│   │   │   ├── speech.py                   #   Local speech-to-text (faster-whisper)
+│   │   │   └── state.py                    #   Graph state definition
+│   │   ├── document_rag/                   # Documentary RAG pipeline
+│   │   │   ├── attachments/                #   Files attached to a conversation (reading, ephemeral store)
+│   │   │   ├── ingestion/                  #   Document loading and chunking
+│   │   │   │   ├── pdf_loader.py           #     PDF loading with OCR fallback
+│   │   │   │   ├── document_loader.py      #     Multi-format loader dispatcher
+│   │   │   │   ├── docx_reader.py          #     DOCX to markdown
+│   │   │   │   ├── wiki_loader.py          #     Wiki/markdown loading
+│   │   │   │   ├── file_formats.py         #     Format detection
+│   │   │   │   ├── scan_root.py            #     Source path computation
+│   │   │   │   ├── google_drive.py         #     Drive API client
+│   │   │   │   ├── google_drive_sync.py    #     Full Drive sync logic
+│   │   │   │   ├── google_drive_cli.py     #     CLI for Drive sync
+│   │   │   │   ├── scheduler.py            #     Periodic sync scheduling
+│   │   │   │   ├── periodic.py             #     Periodic run wrapper
+│   │   │   │   └── logging_utils.py        #     Ingestion logging
+│   │   │   ├── vectorstore/                #   Vector store management
+│   │   │   │   ├── chroma_manager.py       #     ChromaDB collection management
+│   │   │   │   ├── chroma_helpers.py       #     Chroma utility functions
+│   │   │   │   └── embedding_functions.py  #     Ollama embedding wrapper
+│   │   │   ├── retrieval/                  #   Search and ranking
+│   │   │   │   ├── search.py               #     Main search orchestration
+│   │   │   │   ├── search_hybrid.py        #     Hybrid vector + BM25 search
+│   │   │   │   ├── search_contiguous.py    #     Contiguous chunk expansion
+│   │   │   │   ├── search_ranking.py       #     Result ranking (RRF)
+│   │   │   │   ├── bm25_index.py           #     BM25 lexical index
+│   │   │   │   └── drive_guard.py          #     Drive availability guard
+│   │   │   └── generation/                 #   LLM answer generation
+│   │   │       ├── generate_node.py        #     LangGraph documentary node
+│   │   │       ├── generate_helpers.py     #     Source aliasing, confidence, verification
+│   │   │       └── prompts.py              #     RAG system prompts
+│   │   └── erp_data/                       # Odoo ERP data querying
+│   │       ├── connector/                  #   Odoo connection layer
+│   │       │   ├── odoo_connector.py       #     In-process Odoo ORM connector
+│   │       │   └── odoo_context.py         #     User identity and company context
+│   │       ├── runtime/                    #   Security boundary & execution sandbox
+│   │       │   ├── discovery.py            #     Model/field schema discovery
+│   │       │   ├── identity.py             #     User identity enforcement
+│   │       │   ├── validation.py           #     Input validation
+│   │       │   ├── errors.py               #     Runtime error types
+│   │       │   └── types.py                #     Type definitions
+│   │       ├── tools/                      #   Typed read-only ORM tools
+│   │       │   ├── read_tools.py           #     ORM read operations
+│   │       │   └── langchain_tools.py      #     LangChain tool wrappers
+│   │       └── agent/                      #   ERP agent
+│   │           ├── orm_agent_node.py       #     LangGraph ORM agent node
+│   │           ├── orm_agent_helpers.py    #     Agent utilities (plan, synthesis)
+│   │           └── prompts.py              #     ERP system prompts
 │   ├── controllers/                #   HTTP controllers (ask flow, backend client)
 │   ├── models/                     #   Odoo models (log, settings)
 │   ├── views/                      #   XML views and menus
@@ -337,19 +338,17 @@ The system mode runs one agent loop over the typed, read-only ORM tools (`fields
 
 ## Configuration Reference
 
-### Settings (`config/settings.py`)
+### Settings (`engine/config/settings.py`)
 
-`config/` reads from the environment (`.env` or the shell) only what varies per machine or deployment: secrets, addresses of the LLM server, the Odoo instance and the API, and locations of the Odoo installation (each with a portable default), listed below. Application behavior, model choices, thresholds, limits, and other stable settings are constants in `config/settings.py` or `config/google_drive.py`; paths to external installations may be configured per machine.
+`engine/config/` reads from the environment (`.env` or the shell) only what varies per machine or deployment: secrets, addresses of the LLM server, the Odoo instance and the API, and locations of the Odoo installation (each with a portable default), listed below. Application behavior, model choices, thresholds, limits, and other stable settings are constants in `engine/config/settings.py` or `engine/config/google_drive.py`; paths to external installations may be configured per machine.
 
 | Variable | Required | Default | Description |
 |---|---|---|---|
 | `OLLAMA_HOST` | Yes | none | Ollama server address, used for chat and embeddings; the only value to change to move the inference server |
-| `ODOO_SOURCE_PATH` | No | `../odoo-17.0` | Odoo source checkout; the answer verifier reads the native ORM method names from `odoo/models.py` |
+| `ODOO_SOURCE_PATH` | No | the installed `odoo` package | Odoo source checkout (set only outside Odoo); the answer verifier reads the native ORM method names from `odoo/models.py` |
 | `ODOO_URL` | No | `http://localhost:8069` | Odoo XML-RPC server URL |
 | `ODOO_DB` | For the health check and scripts | none | Odoo database for calls made outside a user request; a request only uses the database signed into its JWT by the Odoo addon, never this value |
-| `ODOO_ADMIN_LOGIN` | No | `admin` | XML-RPC service username |
 | `JWT_SECRET` | Yes | none | Signing secret shared with the Odoo addon (at least 32 bytes) |
-| `ODOO_ADMIN_PASSWORD` | Yes | none | Password of the Odoo service account (metadata, health, live validation). No default; keep it in the backend `.env`, never in the Odoo interface |
 | `ODOO_BENCH_PASSWORD` | Benchmarks and manual checks only | none | Password of the Odoo user the model benchmark and `scripts/manual_check_odoo_assistant.py` sign in as |
 | `CHROMA_PATH` | No | `$XDG_DATA_HOME/miro_ai/chroma_db` (`~/.local/share/miro_ai/chroma_db`) | ChromaDB index folder, outside the repository; rebuilt by the Drive synchronization |
 | `GOOGLE_DRIVE_FOLDER_IDS` | For the Drive corpus | none | Comma-separated IDs of the approved Drive folders; empty: the Drive synchronization does nothing |
@@ -367,7 +366,6 @@ The system mode runs one agent loop over the typed, read-only ORM tools (`fields
 | MIRO AI button not visible in Odoo | Module not loaded or browser cache | Run `python3 odoo-bin -c odoo.conf -d odoo-dev -u miro_ai --stop-after-init` and refresh with Ctrl+F5 |
 | A document added to Google Drive is not found by the assistant | The next API synchronization (every 5 minutes) has not run yet, the Drive variables are not set, or the index was written by another process while the API was running | Wait for the next synchronization and check the API log; if `google_drive_cli` was run in another terminal, restart the API |
 | `TypeError: expected string or bytes-like object, got 'NoneType'` while answering | The index was written by another process while the API was running, so the API still returns deleted chunks | Restart the API; run `google_drive_cli` with the API stopped |
-| `OdooConnectorError`: Authentication failed | Odoo is down or credentials do not match | Verify PostgreSQL is running and check `ODOO_URL` / `ODOO_ADMIN_PASSWORD` in `.env` |
 
 ---
 
@@ -385,7 +383,7 @@ GOOGLE_APPLICATION_CREDENTIALS=path_to_external_credentials.json
 GOOGLE_DRIVE_APPROVED_FOR_RAG=true
 ```
 
-Folder IDs can be comma-separated. Keep one Drive corpus per collection; use separate storage/collections for distinct audiences or tenants. The request timeout, the size and file-count limits and the sync interval are constants of `config/google_drive.py`.
+Folder IDs can be comma-separated. Keep one Drive corpus per collection; use separate storage/collections for distinct audiences or tenants. The request timeout, the size and file-count limits and the sync interval are constants of `engine/config/google_drive.py`.
 
 ### Synchronization Behavior
 
@@ -467,7 +465,7 @@ Watch mode emits a result every cycle, retries failures at the configured interv
 
 - One approved shared Drive corpus per target RAG collection; no mapping between Google accounts and Odoo users is required.
 - Keep one Drive corpus per collection; use separate storage/collections for distinct audiences or tenants. Changing the folder set authorizes reconciliation against the new set, including removal of old out-of-scope chunks.
-- Request timeout, size limits, file-count limits and sync interval are constants of `config/google_drive.py`.
+- Request timeout, size limits, file-count limits and sync interval are constants of `engine/config/google_drive.py`.
 
 ### Tests
 

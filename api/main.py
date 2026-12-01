@@ -8,8 +8,8 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from api.routes import ask, attachments, ingestion, system, transcriptions
 from api.auth import get_jwt_secret
-from config.settings import API_HOST, API_PORT, CORS_ALLOWED_ORIGINS, LOG_LEVEL
-from document_rag.ingestion.scheduler import INGESTION_STATUS, start_drive_sync_loop
+from engine.config.settings import API_HOST, API_PORT, CORS_ALLOWED_ORIGINS, LOG_LEVEL
+from engine.document_rag.ingestion.scheduler import INGESTION_STATUS, start_drive_sync_loop
 
 
 logging.basicConfig(

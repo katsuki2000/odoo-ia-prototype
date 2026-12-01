@@ -1,6 +1,6 @@
-from core.schemas import ClaimType, VerifierMode
-from core.verification.context import VerificationContext
-from core.verification.verifier import verify_answer_claims
+from engine.core.schemas import ClaimType, VerifierMode
+from engine.core.verification.context import VerificationContext
+from engine.core.verification.verifier import verify_answer_claims
 
 ANSWER = (
     "Le seuil est de 10 000 €. Le groupe purchase.group_purchase_director peut approuver. "

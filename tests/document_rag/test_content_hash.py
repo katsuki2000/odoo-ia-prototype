@@ -1,4 +1,4 @@
-from document_rag.hashing import content_hash
+from engine.document_rag.hashing import content_hash
 
 
 def test_content_hash_is_short_deterministic_and_content_sensitive():

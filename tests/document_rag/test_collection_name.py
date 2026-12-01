@@ -4,8 +4,8 @@ from pathlib import Path
 
 import chromadb
 
-from config.settings import DOCS_COLLECTION_NAME
-from document_rag.vectorstore.chroma_manager import ChromaManager
+from engine.config.settings import DOCS_COLLECTION_NAME
+from engine.document_rag.vectorstore.chroma_manager import ChromaManager
 
 
 def _collection_names(db_path: Path) -> set[str]:

@@ -6,7 +6,7 @@ from fastapi import HTTPException
 from fastapi.security import HTTPAuthorizationCredentials
 
 from api import auth
-from config import settings
+from engine.config import settings
 
 STRONG_SECRET = "s" * 40
 LEGACY_SECRET = "default_insecure_secret_for_dev"

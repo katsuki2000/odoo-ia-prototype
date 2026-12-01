@@ -7,9 +7,9 @@ from fastapi import APIRouter, Depends, HTTPException, Response
 from api.auth import get_current_user
 from api.schemas import AttachmentUploadV1, AttachmentV1
 from api.uploads import decode_upload
-from config.settings import ATTACHMENT_MAX_BYTES, ATTACHMENT_MAX_CHARS
-from document_rag.attachments.reader import UnreadableAttachment, UnsupportedAttachment, read_attachment
-from document_rag.attachments.store import AttachmentLimitReached, add_attachment, remove_attachment
+from engine.config.settings import ATTACHMENT_MAX_BYTES, ATTACHMENT_MAX_CHARS
+from engine.document_rag.attachments.reader import UnreadableAttachment, UnsupportedAttachment, read_attachment
+from engine.document_rag.attachments.store import AttachmentLimitReached, add_attachment, remove_attachment
 
 router = APIRouter(prefix='/api/v1')
 

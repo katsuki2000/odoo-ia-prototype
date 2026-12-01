@@ -2,20 +2,20 @@ import pytest
 from langchain_core.messages import AIMessage
 from langgraph.graph import END, START, StateGraph
 
-from core.evidence import (
+from engine.core.evidence import (
     EvidenceSourceType,
     collect_and_clear_evidence,
     make_evidence,
     record_evidence,
     start_evidence_collection,
 )
-from core.graph import verify_node
-from core.graph.graph import build_graph
-from core.graph.graph_nodes import answered_by_documents
-from core.state import RAGState
-from core.schemas import AssistantResponse
-from core.schemas import VerifierMode
-from erp_data.agent import orm_agent_node
+from engine.core.graph import verify_node
+from engine.core.graph.graph import build_graph
+from engine.core.graph.graph_nodes import answered_by_documents
+from engine.core.state import RAGState
+from engine.core.schemas import AssistantResponse
+from engine.core.schemas import VerifierMode
+from engine.erp_data.agent import orm_agent_node
 
 DOC_QUESTION = "Selon le wiki, quelle est la procedure ?"
 PLAIN_QUESTION = "Qui peut approuver une commande ?"

@@ -1,5 +1,5 @@
-from document_rag.retrieval import search
-from document_rag.retrieval.bm25_index import BM25Index
+from engine.document_rag.retrieval import search
+from engine.document_rag.retrieval.bm25_index import BM25Index
 
 
 class FakeCollection:

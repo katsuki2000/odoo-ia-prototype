@@ -2,9 +2,9 @@ from unittest.mock import patch
 
 from langchain_core.messages import AIMessage, HumanMessage
 
-from core.graph.standalone_question import standalone_question
+from engine.core.graph.standalone_question import standalone_question
 
-MODULE = 'core.graph.standalone_question'
+MODULE = 'engine.core.graph.standalone_question'
 HISTORY = [HumanMessage(content='Quel est le total du bon BC-2025-00142 ?'), AIMessage(content='39 600 000 Ar TTC.')]
 FOLLOW_UP = 'Et à quelle tranche d\'approbation relève-t-il ?'
 

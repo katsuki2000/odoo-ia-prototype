@@ -7,10 +7,10 @@ from pathlib import Path
 import unittest
 from urllib.error import HTTPError
 
-from document_rag.ingestion.google_drive_sync import synchronize_google_drive
-from document_rag.ingestion.periodic import failure_report, run_periodically
-from document_rag.retrieval.drive_guard import filter_current_drive_chunks
-from document_rag.retrieval.search_hybrid import vector_search
+from engine.document_rag.ingestion.google_drive_sync import synchronize_google_drive
+from engine.document_rag.ingestion.periodic import failure_report, run_periodically
+from engine.document_rag.retrieval.drive_guard import filter_current_drive_chunks
+from engine.document_rag.retrieval.search_hybrid import vector_search
 
 ROOT = Path(__file__).resolve().parents[2]
 

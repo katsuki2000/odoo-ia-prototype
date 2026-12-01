@@ -13,13 +13,13 @@ class BackendUnavailable(RuntimeError):
 
 
 def probe_llm() -> None:
-    from core.llm import get_chat_llm
+    from engine.core.llm import get_chat_llm
 
     get_chat_llm(temperature=0, max_tokens=PROBE_MAX_TOKENS).invoke(PROBE_TEXT)
 
 
 def probe_embeddings() -> None:
-    from document_rag.vectorstore.embedding_functions import resolve_embedding_function
+    from engine.document_rag.vectorstore.embedding_functions import resolve_embedding_function
 
     embed = resolve_embedding_function()
     if embed is not None:

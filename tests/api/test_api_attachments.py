@@ -9,8 +9,8 @@ import pytest
 from fastapi.testclient import TestClient
 
 from api.main import app
-from config import settings
-from document_rag.attachments import store
+from engine.config import settings
+from engine.document_rag.attachments import store
 
 SECRET = "s" * 40
 

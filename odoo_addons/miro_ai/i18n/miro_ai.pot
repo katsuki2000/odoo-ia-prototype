@@ -6,8 +6,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Odoo Server 17.0\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-22 20:53+0000\n"
-"PO-Revision-Date: 2026-11-22 20:53+0000\n"
+"POT-Creation-Date: 2026-12-01 06:50+0000\n"
+"PO-Revision-Date: 2026-12-01 06:50+0000\n"
 "Last-Translator: \n"
 "Language-Team: \n"
 "MIME-Version: 1.0\n"
@@ -23,13 +23,20 @@ msgid "%s exchange(s)"
 msgstr ""
 
 #. module: miro_ai
+#. odoo-javascript
+#: code:addons/miro_ai/static/src/js/miro_ai_labels.js:0
+#, python-format
+msgid "%s is long: only its beginning is used."
+msgstr ""
+
+#. module: miro_ai
 #: model:ir.model.fields,field_description:miro_ai.field_miro_ai_settings__api_token
 msgid "API secret token (JWT secret)"
 msgstr ""
 
 #. module: miro_ai
-#: model:ir.module.category,description:miro_ai.module_category_miro_ai
-msgid "Access management for the MIRO AI assistant"
+#: model:res.groups,name:miro_ai.group_miro_ai_admin
+msgid "Administrateur MIRO AI"
 msgstr ""
 
 #. module: miro_ai
@@ -47,8 +54,10 @@ msgid "Ask a question..."
 msgstr ""
 
 #. module: miro_ai
-#: model:res.groups,comment:miro_ai.group_miro_ai_admin
-msgid "Can configure the API."
+#. odoo-javascript
+#: code:addons/miro_ai/static/src/xml/miro_ai_assistant.xml:0
+#, python-format
+msgid "Attach a file to this conversation"
 msgstr ""
 
 #. module: miro_ai
@@ -124,6 +133,13 @@ msgid "Data retention"
 msgstr ""
 
 #. module: miro_ai
+#. odoo-javascript
+#: code:addons/miro_ai/static/src/xml/miro_ai_assistant.xml:0
+#, python-format
+msgid "Dictate your question"
+msgstr ""
+
+#. module: miro_ai
 #: model:ir.model.fields,field_description:miro_ai.field_miro_ai_log__display_name
 #: model:ir.model.fields,field_description:miro_ai.field_miro_ai_settings__display_name
 msgid "Display Name"
@@ -158,6 +174,11 @@ msgstr ""
 #. module: miro_ai
 #: model:ir.model.fields,field_description:miro_ai.field_miro_ai_log__answer
 msgid "Generated answer"
+msgstr ""
+
+#. module: miro_ai
+#: model:ir.module.category,description:miro_ai.module_category_miro_ai
+msgid "Gestion des accès à l'assistant MIRO IA"
 msgstr ""
 
 #. module: miro_ai
@@ -229,15 +250,9 @@ msgid "MIRO AI - Settings and Configuration"
 msgstr ""
 
 #. module: miro_ai
-#: model:res.groups,name:miro_ai.group_miro_ai_admin
-msgid "MIRO AI Administrator"
-msgstr ""
-
-#. module: miro_ai
 #. odoo-javascript
 #: code:addons/miro_ai/static/src/xml/miro_ai_assistant.xml:0
 #: code:addons/miro_ai/static/src/xml/miro_ai_assistant.xml:0
-#: model:ir.module.category,name:miro_ai.module_category_miro_ai
 #, python-format
 msgid "MIRO AI Assistant"
 msgstr ""
@@ -273,6 +288,11 @@ msgstr ""
 #. module: miro_ai
 #: model:ir.ui.menu,name:miro_ai.menu_miro_ai_root
 msgid "MIRO Assistant"
+msgstr ""
+
+#. module: miro_ai
+#: model:ir.module.category,name:miro_ai.module_category_miro_ai
+msgid "MIRO Assistant IA"
 msgstr ""
 
 #. module: miro_ai
@@ -312,8 +332,40 @@ msgid "No conversation recorded."
 msgstr ""
 
 #. module: miro_ai
+#. odoo-python
+#: code:addons/miro_ai/controllers/main.py:0
+#: code:addons/miro_ai/controllers/main.py:0
+#, python-format
+msgid "No file received."
+msgstr ""
+
+#. module: miro_ai
+#. odoo-python
+#: code:addons/miro_ai/controllers/main.py:0
+#, python-format
+msgid "No recording received."
+msgstr ""
+
+#. module: miro_ai
+#. odoo-python
+#: code:addons/miro_ai/controllers/main.py:0
+#, python-format
+msgid "Nothing readable was found."
+msgstr ""
+
+#. module: miro_ai
 #: model:ir.model.fields,help:miro_ai.field_miro_ai_log__sources_count
 msgid "Number of documentary/code sources cited by the answer."
+msgstr ""
+
+#. module: miro_ai
+#: model:res.groups,comment:miro_ai.group_miro_ai_admin
+msgid "Peut configurer l'API, les compétences et consulter tous les journaux."
+msgstr ""
+
+#. module: miro_ai
+#: model:res.groups,comment:miro_ai.group_miro_ai_user
+msgid "Peut interroger l'assistant MIRO et voir ses historiques."
 msgstr ""
 
 #. module: miro_ai
@@ -350,6 +402,13 @@ msgstr ""
 #. module: miro_ai
 #: model:ir.model.fields,help:miro_ai.field_miro_ai_log__question
 msgid "Raw text of the question the user sent to the assistant."
+msgstr ""
+
+#. module: miro_ai
+#. odoo-javascript
+#: code:addons/miro_ai/static/src/xml/miro_ai_assistant.xml:0
+#, python-format
+msgid "Remove this file"
 msgstr ""
 
 #. module: miro_ai
@@ -455,8 +514,22 @@ msgid "The backend returned no answer."
 msgstr ""
 
 #. module: miro_ai
+#. odoo-python
+#: code:addons/miro_ai/controllers/main.py:0
+#, python-format
+msgid "The file could not be read."
+msgstr ""
+
+#. module: miro_ai
 #: model:ir.model.constraint,message:miro_ai.constraint_miro_ai_settings_request_timeout_min
 msgid "The maximum response time must be at least 10 seconds."
+msgstr ""
+
+#. module: miro_ai
+#. odoo-javascript
+#: code:addons/miro_ai/static/src/js/miro_ai_labels.js:0
+#, python-format
+msgid "The microphone is not available."
 msgstr ""
 
 #. module: miro_ai
@@ -481,8 +554,30 @@ msgid "This answer is no longer available. Please ask the question again."
 msgstr ""
 
 #. module: miro_ai
+#. odoo-python
+#: code:addons/miro_ai/controllers/main.py:0
+#, python-format
+msgid "This file or recording is too large."
+msgstr ""
+
+#. module: miro_ai
+#. odoo-python
+#: code:addons/miro_ai/controllers/main.py:0
+#, python-format
+msgid ""
+"This file type is not supported. Use PDF, DOCX, TXT, MD, PNG, JPG or WEBP."
+msgstr ""
+
+#. module: miro_ai
 #: model:ir.model.fields,help:miro_ai.field_miro_ai_log__response_time_ms
 msgid "Time taken to query the FastAPI backend, in milliseconds."
+msgstr ""
+
+#. module: miro_ai
+#. odoo-python
+#: code:addons/miro_ai/controllers/main.py:0
+#, python-format
+msgid "Too many files are attached to this conversation."
 msgstr ""
 
 #. module: miro_ai
@@ -517,6 +612,11 @@ msgid "User"
 msgstr ""
 
 #. module: miro_ai
+#: model:res.groups,name:miro_ai.group_miro_ai_user
+msgid "Utilisateur MIRO AI"
+msgstr ""
+
+#. module: miro_ai
 #. odoo-python
 #: code:addons/miro_ai/controllers/main.py:0
 #, python-format
@@ -530,88 +630,4 @@ msgstr ""
 #: code:addons/miro_ai/static/src/js/miro_ai_labels.js:0
 #, python-format
 msgid "You"
-msgstr ""
-
-#. module: miro_ai
-#. odoo-javascript
-#: code:addons/miro_ai/static/src/js/miro_ai_labels.js:0
-#, python-format
-msgid "%s is long: only its beginning is used."
-msgstr ""
-
-#. module: miro_ai
-#. odoo-javascript
-#: code:addons/miro_ai/static/src/js/miro_ai_labels.js:0
-#, python-format
-msgid "The microphone is not available."
-msgstr ""
-
-#. module: miro_ai
-#. odoo-javascript
-#: code:addons/miro_ai/static/src/xml/miro_ai_assistant.xml:0
-#, python-format
-msgid "Remove this file"
-msgstr ""
-
-#. module: miro_ai
-#. odoo-javascript
-#: code:addons/miro_ai/static/src/xml/miro_ai_assistant.xml:0
-#, python-format
-msgid "Attach a file to this conversation"
-msgstr ""
-
-#. module: miro_ai
-#. odoo-javascript
-#: code:addons/miro_ai/static/src/xml/miro_ai_assistant.xml:0
-#, python-format
-msgid "Dictate your question"
-msgstr ""
-
-#. module: miro_ai
-#. odoo-python
-#: code:addons/miro_ai/controllers/main.py:0
-#, python-format
-msgid "The file could not be read."
-msgstr ""
-
-#. module: miro_ai
-#. odoo-python
-#: code:addons/miro_ai/controllers/main.py:0
-#, python-format
-msgid "Too many files are attached to this conversation."
-msgstr ""
-
-#. module: miro_ai
-#. odoo-python
-#: code:addons/miro_ai/controllers/main.py:0
-#, python-format
-msgid "This file or recording is too large."
-msgstr ""
-
-#. module: miro_ai
-#. odoo-python
-#: code:addons/miro_ai/controllers/main.py:0
-#, python-format
-msgid "This file type is not supported. Use PDF, DOCX, TXT, MD, PNG, JPG or WEBP."
-msgstr ""
-
-#. module: miro_ai
-#. odoo-python
-#: code:addons/miro_ai/controllers/main.py:0
-#, python-format
-msgid "Nothing readable was found."
-msgstr ""
-
-#. module: miro_ai
-#. odoo-python
-#: code:addons/miro_ai/controllers/main.py:0
-#, python-format
-msgid "No file received."
-msgstr ""
-
-#. module: miro_ai
-#. odoo-python
-#: code:addons/miro_ai/controllers/main.py:0
-#, python-format
-msgid "No recording received."
 msgstr ""

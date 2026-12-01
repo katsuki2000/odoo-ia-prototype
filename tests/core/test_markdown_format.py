@@ -1,8 +1,8 @@
 """Both answer prompts carry the format rules that the assistant panel renders."""
 
-from core.markdown_format import MARKDOWN_FORMAT_RULES
-from document_rag.generation.prompts import build_rag_messages
-from erp_data.agent.prompts import ORM_AGENT_SYSTEM_PROMPT
+from engine.core.markdown_format import MARKDOWN_FORMAT_RULES
+from engine.document_rag.generation.prompts import build_rag_messages
+from engine.erp_data.agent.prompts import ORM_AGENT_SYSTEM_PROMPT
 
 
 def test_erp_prompt_carries_the_markdown_rules():

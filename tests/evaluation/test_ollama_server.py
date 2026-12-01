@@ -1,7 +1,7 @@
 import pytest
 
-import config.settings as settings
-from core import llm
+import engine.config.settings as settings
+from engine.core import llm
 from evaluation import ollama_server
 from evaluation.preflight import BackendUnavailable
 

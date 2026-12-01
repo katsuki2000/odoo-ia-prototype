@@ -6,8 +6,8 @@ from api.auth import get_current_user
 from api.language import request_language
 from api.schemas import TranscriptionRequestV1, TranscriptionV1
 from api.uploads import decode_upload
-from config.settings import STT_MAX_AUDIO_BYTES
-from core.speech import transcribe
+from engine.config.settings import STT_MAX_AUDIO_BYTES
+from engine.core.speech import transcribe
 
 router = APIRouter(prefix='/api/v1')
 

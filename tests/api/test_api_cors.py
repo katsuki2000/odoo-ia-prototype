@@ -1,7 +1,7 @@
 from fastapi.testclient import TestClient
 
 from api.main import app
-from config.settings import CORS_ALLOWED_ORIGINS, parse_cors_origins
+from engine.config.settings import CORS_ALLOWED_ORIGINS, parse_cors_origins
 
 
 def test_no_origin_is_allowed_by_default():

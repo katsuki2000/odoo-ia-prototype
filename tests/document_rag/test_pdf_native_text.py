@@ -1,6 +1,6 @@
 from pypdf import PdfReader
 
-from document_rag.ingestion.pdf_loader import PDFLoader, extract_pages_text
+from engine.document_rag.ingestion.pdf_loader import PDFLoader, extract_pages_text
 from tests.document_rag.pdf_samples import write_text_pdf
 
 

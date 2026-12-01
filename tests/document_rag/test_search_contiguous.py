@@ -1,7 +1,7 @@
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from document_rag.retrieval.search_contiguous import expand_contiguous_chunks, expand_dominant_documents
+from engine.document_rag.retrieval.search_contiguous import expand_contiguous_chunks, expand_dominant_documents
 
 
 def _chunk(source, index, score=None, total=4):
@@ -124,7 +124,7 @@ def test_a_chunk_without_list_or_table_is_not_expanded():
 
 def test_a_table_is_followed_for_at_most_the_expansion_limit_in_each_direction():
     parts = [_part(index) for index in range(10)]
-    with patch("document_rag.retrieval.search_contiguous.RAG_DOCUMENT_EXPANSION_MAX_CHUNKS", 2):
+    with patch("engine.document_rag.retrieval.search_contiguous.RAG_DOCUMENT_EXPANSION_MAX_CHUNKS", 2):
         assert _expand([5], parts) == [3, 4, 5, 6, 7]
 
 

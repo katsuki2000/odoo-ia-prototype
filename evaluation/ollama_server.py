@@ -4,8 +4,8 @@ import contextlib
 
 import requests
 
-import config.settings as settings
-from core import llm
+import engine.config.settings as settings
+from engine.core import llm
 from evaluation.preflight import BackendUnavailable
 
 SERVER_TIMEOUT_SECONDS = 900

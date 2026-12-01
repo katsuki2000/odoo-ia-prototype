@@ -3,8 +3,8 @@
 import pytest
 from langchain_core.messages import HumanMessage
 
-from core.session import session_store
-from core.session.session_store import (
+from engine.core.session import session_store
+from engine.core.session.session_store import (
     _SESSIONS,
     get_session,
     update_session,

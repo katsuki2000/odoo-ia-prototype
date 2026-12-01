@@ -12,7 +12,7 @@ from fastapi import HTTPException
 
 from api.public_errors import public_http_exception
 from api.schemas import AskResponseV1
-from config.settings import ASK_JOB_MAX_PENDING, ASK_JOB_TTL_SECONDS, ASK_JOB_WORKERS
+from engine.config.settings import ASK_JOB_MAX_PENDING, ASK_JOB_TTL_SECONDS, ASK_JOB_WORKERS
 
 logger = logging.getLogger(__name__)
 

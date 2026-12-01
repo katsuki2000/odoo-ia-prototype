@@ -4,13 +4,13 @@ from unittest.mock import patch
 
 from langchain_core.messages import HumanMessage
 
-import config.settings as settings
-from core.llm import get_chat_llm
-from document_rag.generation import generate_node
+import engine.config.settings as settings
+from engine.core.llm import get_chat_llm
+from engine.document_rag.generation import generate_node
 
 
 def request_payload(**kwargs):
-    with patch("core.llm.LLM_BASE_URL", "http://127.0.0.1:11434/v1"):
+    with patch("engine.core.llm.LLM_BASE_URL", "http://127.0.0.1:11434/v1"):
         llm = get_chat_llm(temperature=0.0, **kwargs)
     return llm._get_request_payload([HumanMessage(content="question")])
 
@@ -34,7 +34,7 @@ def test_the_documentary_answer_uses_the_rag_setting(monkeypatch):
 
 
 def test_the_erp_agent_uses_the_erp_setting(monkeypatch):
-    from erp_data.agent import orm_agent_helpers
+    from engine.erp_data.agent import orm_agent_helpers
 
     seen = {}
     monkeypatch.setattr(orm_agent_helpers, "get_chat_llm", lambda **kwargs: seen.update(kwargs))

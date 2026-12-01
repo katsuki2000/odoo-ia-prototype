@@ -97,7 +97,7 @@ def get_inference_fingerprint(
     timeout: float = 20.0,
 ) -> Dict[str, Any]:
     """Probe the server (model list + a one-token call) and return its fingerprint."""
-    from config import settings
+    from engine.config import settings
 
     base_url = base_url or settings.LLM_BASE_URL
     model = model or settings.LLM_MODEL

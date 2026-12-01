@@ -11,7 +11,7 @@ import logging
 
 import pytest
 
-from core.evidence import (
+from engine.core.evidence import (
     Evidence,
     EvidenceSourceType,
     _turn_evidence_ctx,

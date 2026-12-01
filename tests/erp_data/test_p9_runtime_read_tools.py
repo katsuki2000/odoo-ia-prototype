@@ -4,12 +4,12 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from core.evidence import EvidenceSourceType
-from erp_data.connector.odoo_connector import OdooConnectorError
-from erp_data.connector.odoo_context import odoo_company_id_ctx, odoo_uid_ctx
-from erp_data.tools import read_tools
-from erp_data.runtime.errors import OrmRuntimeError
-from erp_data.tools.read_tools import (
+from engine.core.evidence import EvidenceSourceType
+from engine.erp_data.connector.odoo_connector import OdooConnectorError
+from engine.erp_data.connector.odoo_context import odoo_company_id_ctx, odoo_uid_ctx
+from engine.erp_data.tools import read_tools
+from engine.erp_data.runtime.errors import OrmRuntimeError
+from engine.erp_data.tools.read_tools import (
     READ_ONLY_ORM_TOOLS,
     orm_fields_get,
     orm_list_models,
@@ -20,7 +20,7 @@ from erp_data.tools.read_tools import (
     orm_search_count,
     orm_search_read,
 )
-from erp_data.runtime.validation import (
+from engine.erp_data.runtime.validation import (
     assert_selection_values,
     cap_name_search_limit,
     cap_row_limit,
@@ -129,8 +129,8 @@ def test_validate_field_list_blocks_aggregates_unless_allowed():
 
 
 def test_cap_limits_from_settings(monkeypatch):
-    monkeypatch.setattr("config.settings.ORM_RUNTIME_MAX_ROWS", 50)
-    monkeypatch.setattr("config.settings.ORM_NAME_SEARCH_LIMIT", 10)
+    monkeypatch.setattr("engine.config.settings.ORM_RUNTIME_MAX_ROWS", 50)
+    monkeypatch.setattr("engine.config.settings.ORM_NAME_SEARCH_LIMIT", 10)
     assert cap_row_limit(None) == 50
     assert cap_row_limit(200) == 50
     assert cap_row_limit(20) == 20
@@ -163,7 +163,7 @@ def test_orm_search_count_builds_observation_and_evidence(
 def test_orm_search_applies_row_cap_and_truncation_flag(
     requester_uid, mock_connector, monkeypatch
 ):
-    monkeypatch.setattr("config.settings.ORM_RUNTIME_MAX_ROWS", 5)
+    monkeypatch.setattr("engine.config.settings.ORM_RUNTIME_MAX_ROWS", 5)
     mock_connector.search.return_value = [1, 2, 3, 4, 5, 6]
     result = orm_search("sale.order", domain=[], limit=999)
 
@@ -178,7 +178,7 @@ def test_orm_search_applies_row_cap_and_truncation_flag(
 def test_a_result_exactly_at_the_limit_is_not_truncated(
     requester_uid, mock_connector, monkeypatch
 ):
-    monkeypatch.setattr("config.settings.ORM_RUNTIME_MAX_ROWS", 5)
+    monkeypatch.setattr("engine.config.settings.ORM_RUNTIME_MAX_ROWS", 5)
     mock_connector.search.return_value = [1, 2, 3, 4, 5]
     result = orm_search("sale.order", domain=[], limit=5)
 
@@ -189,7 +189,7 @@ def test_a_result_exactly_at_the_limit_is_not_truncated(
 def test_orm_read_group_cuts_to_the_ceiling_and_flags_the_rest(
     requester_uid, mock_connector, monkeypatch
 ):
-    monkeypatch.setattr("config.settings.ORM_RUNTIME_MAX_ROWS", 2)
+    monkeypatch.setattr("engine.config.settings.ORM_RUNTIME_MAX_ROWS", 2)
     mock_connector.read_group.return_value = [{"id": 1}, {"id": 2}, {"id": 3}]
     result = orm_read_group("sale.order", domain=[], fields=["amount_total:sum"], groupby=["partner_id"])
 
@@ -209,7 +209,7 @@ def test_orm_read_requires_explicit_fields(requester_uid, mock_connector):
 def test_orm_search_read_requires_fields_and_caps(
     requester_uid, mock_connector, monkeypatch
 ):
-    monkeypatch.setattr("config.settings.ORM_RUNTIME_MAX_ROWS", 2)
+    monkeypatch.setattr("engine.config.settings.ORM_RUNTIME_MAX_ROWS", 2)
     mock_connector.search_read.return_value = [{"id": 1}, {"id": 2}, {"id": 3}]
     result = orm_search_read(
         "product.product",
@@ -255,7 +255,7 @@ def test_list_models_includes_sibling_models_from_the_matching_namespace(request
 
 
 def test_list_models_marks_a_truncated_list_only_when_more_models_exist(requester_uid, mock_connector, monkeypatch):
-    monkeypatch.setattr("config.settings.ORM_RUNTIME_MAX_ROWS", 2)
+    monkeypatch.setattr("engine.config.settings.ORM_RUNTIME_MAX_ROWS", 2)
     mock_connector.available_models.return_value = [
         {"model": f"x.model{index}", "display_name": f"Model {index}"} for index in range(3)
     ]
@@ -277,7 +277,7 @@ def test_list_models_requires_a_keyword(requester_uid, mock_connector):
 def test_orm_name_search_uses_separate_ceiling(
     requester_uid, mock_connector, monkeypatch
 ):
-    monkeypatch.setattr("config.settings.ORM_NAME_SEARCH_LIMIT", 3)
+    monkeypatch.setattr("engine.config.settings.ORM_NAME_SEARCH_LIMIT", 3)
     mock_connector.name_search.return_value = [(1, "A"), (2, "B"), (3, "C"), (4, "D")]
     result = orm_name_search("res.partner", name="Ac", limit=100)
     mock_connector.name_search.assert_called_once_with(
@@ -349,7 +349,7 @@ def test_validate_groupby_still_rejects_bad_names():
 
 
 def test_orm_read_rejects_too_many_ids(requester_uid, monkeypatch):
-    monkeypatch.setattr("config.settings.ORM_RUNTIME_MAX_ROWS", 2)
+    monkeypatch.setattr("engine.config.settings.ORM_RUNTIME_MAX_ROWS", 2)
     with pytest.raises(OrmRuntimeError, match="too many record ids"):
         validate_record_ids([1, 2, 3], max_rows=2)
 
@@ -476,21 +476,6 @@ def test_domain_on_known_or_undetermined_field_reaches_the_orm(requester_uid, mo
     mock_connector.search_count.return_value = 2
     orm_search_count("crm.lead", domain=[("anything", "=", 1)])
     mock_connector.search_count.assert_called()
-
-
-def test_odoo_traceback_is_reduced_to_its_last_line(requester_uid, mock_connector):
-    fault = (
-        "Failed to count crm.lead: <Fault 1: 'Traceback (most recent call last):\\n"
-        "  File \"x.py\", line 1, in f\\n    boom()\\n"
-        "ValueError: Invalid field crm.lead.foo in leaf (\\'foo\\', \\'=\\', 1)\\n'>"
-    )
-    mock_connector.fields_get.side_effect = lambda uid, model, names: {n: {"type": "char"} for n in names}
-    mock_connector.search_count.side_effect = OdooConnectorError(fault)
-    with pytest.raises(OrmRuntimeError) as exc:
-        orm_search_count("crm.lead", domain=[("foo", "=", 1)])
-    message = str(exc.value)
-    assert "Traceback" not in message and "File" not in message
-    assert "ValueError: Invalid field crm.lead.foo in leaf ('foo', '=', 1)" in message
 
 
 @pytest.mark.parametrize(

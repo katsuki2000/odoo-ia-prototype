@@ -11,7 +11,7 @@ import time
 
 import requests
 
-from config.settings import ODOO_DB, ODOO_URL
+from engine.config.settings import ODOO_DB, ODOO_URL
 from evaluation.settings import ODOO_BENCH_PASSWORD
 
 ASK_TIMEOUT_SECONDS = 600

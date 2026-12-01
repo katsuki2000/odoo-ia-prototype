@@ -15,10 +15,10 @@ from tqdm import tqdm
 project_root = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(project_root))
 
-from config import settings
-from core.graph.graph import query_graph
-from core.schemas import QueryRoute
-from erp_data.connector.odoo_connector import OdooConnectorError
+from engine.config import settings
+from engine.core.graph.graph import query_graph
+from engine.core.schemas import QueryRoute
+from engine.erp_data.connector.odoo_connector import OdooConnectorError
 from evaluation import settings as eval_settings
 from evaluation.odoo_auth import authenticate_odoo
 from evaluation.preflight import BackendUnavailable
@@ -41,7 +41,7 @@ def load_questions():
 
 def ask(question, uid, password):
     return query_graph(
-        question, QueryRoute.DOCUMENTARY.value, uid=uid, api_key=password, db=settings.ODOO_DB,
+        question, QueryRoute.DOCUMENTARY.value, uid=uid, db=settings.ODOO_DB,
     )
 
 

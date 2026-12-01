@@ -2,9 +2,9 @@ import pytest
 
 docx = pytest.importorskip("docx")
 
-from document_rag.ingestion.docx_reader import docx_to_markdown
-from document_rag.ingestion.file_formats import is_supported_document
-from document_rag.ingestion.wiki_loader import WikiLoader
+from engine.document_rag.ingestion.docx_reader import docx_to_markdown
+from engine.document_rag.ingestion.file_formats import is_supported_document
+from engine.document_rag.ingestion.wiki_loader import WikiLoader
 
 
 def set_list_level(paragraph, level):

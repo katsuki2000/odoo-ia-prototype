@@ -8,8 +8,8 @@ from pathlib import Path
 project_root = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(project_root))
 
-from config.settings import REACT_RECURSION_LIMIT
-from core.session.reasoning_trace_logger import ReasoningTraceLogger
+from engine.config.settings import REACT_RECURSION_LIMIT
+from engine.core.session.reasoning_trace_logger import ReasoningTraceLogger
 
 
 BRANCH_ORDER = ["documents", "system"]

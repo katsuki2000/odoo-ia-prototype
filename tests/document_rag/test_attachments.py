@@ -7,9 +7,9 @@ import pytest
 from PIL import Image
 from pypdf import PdfWriter
 
-from config import settings
-from document_rag.attachments import reader, store
-from document_rag.attachments.reader import UnreadableAttachment, UnsupportedAttachment, read_attachment
+from engine.config import settings
+from engine.document_rag.attachments import reader, store
+from engine.document_rag.attachments.reader import UnreadableAttachment, UnsupportedAttachment, read_attachment
 
 
 @pytest.fixture(autouse=True)

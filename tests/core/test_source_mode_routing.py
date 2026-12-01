@@ -7,8 +7,8 @@ from pydantic import ValidationError
 
 from api.routes.ask import _answer_question
 from api.schemas import AskRequestV1
-from core.graph.graph import build_graph, query_graph
-from core.schemas import AssistantResponse
+from engine.core.graph.graph import build_graph, query_graph
+from engine.core.schemas import AssistantResponse
 
 
 def test_ask_request_requires_a_valid_source_mode():

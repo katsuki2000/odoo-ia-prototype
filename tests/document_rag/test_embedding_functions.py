@@ -3,17 +3,17 @@
 from unittest.mock import patch, MagicMock
 import pytest
 
-from config import settings
-from document_rag.vectorstore.embedding_functions import (
+from engine.config import settings
+from engine.document_rag.vectorstore.embedding_functions import (
     OllamaEmbeddingFunction,
     resolve_embedding_function,
 )
 
 
 def test_resolve_embedding_function_returns_the_configured_server():
-    with patch("config.settings.EMBEDDING_BASE_URL", "http://localhost:11434/v1"), \
-         patch("config.settings.EMBEDDING_MODEL", "all-minilm:latest"), \
-         patch("config.settings.EMBEDDING_API_KEY", "ollama"):
+    with patch("engine.config.settings.EMBEDDING_BASE_URL", "http://localhost:11434/v1"), \
+         patch("engine.config.settings.EMBEDDING_MODEL", "all-minilm:latest"), \
+         patch("engine.config.settings.EMBEDDING_API_KEY", "ollama"):
         fn = resolve_embedding_function()
         assert isinstance(fn, OllamaEmbeddingFunction)
         assert fn.model == "all-minilm:latest"
@@ -21,12 +21,12 @@ def test_resolve_embedding_function_returns_the_configured_server():
 
 
 def test_resolve_embedding_function_explicit_model_wins():
-    with patch("config.settings.EMBEDDING_BASE_URL", "http://localhost:11434/v1"):
+    with patch("engine.config.settings.EMBEDDING_BASE_URL", "http://localhost:11434/v1"):
         assert resolve_embedding_function(embedding_model="bge-m3").model == "bge-m3"
 
 
 def test_resolve_embedding_function_without_server_raises():
-    with patch("config.settings.EMBEDDING_BASE_URL", ""):
+    with patch("engine.config.settings.EMBEDDING_BASE_URL", ""):
         with pytest.raises(ValueError, match="No inference server configured"):
             resolve_embedding_function()
 
@@ -90,7 +90,7 @@ def test_ollama_retries_on_connection_error_then_succeeds():
     """An isolated connection drop is retried, with no exception for the caller."""
     import requests
     fn = _ollama_fn()
-    with patch("document_rag.vectorstore.embedding_functions.time.sleep") as mock_sleep, \
+    with patch("engine.document_rag.vectorstore.embedding_functions.time.sleep") as mock_sleep, \
          patch("requests.post") as mock_post:
         mock_post.side_effect = [
             requests.exceptions.ConnectionError("Remote end closed connection"),
@@ -106,7 +106,7 @@ def test_ollama_raises_after_max_retries():
     """After max_retries failures, the original error is raised (never masked)."""
     import requests
     fn = _ollama_fn(max_retries=3)
-    with patch("document_rag.vectorstore.embedding_functions.time.sleep"), \
+    with patch("engine.document_rag.vectorstore.embedding_functions.time.sleep"), \
          patch("requests.post") as mock_post:
         mock_post.side_effect = requests.exceptions.Timeout("read timed out")
         with pytest.raises(requests.exceptions.Timeout):
@@ -118,7 +118,7 @@ def test_ollama_does_not_retry_http_errors():
     """An HTTP error (e.g. 404 model not found) is not retried."""
     import requests
     fn = _ollama_fn()
-    with patch("document_rag.vectorstore.embedding_functions.time.sleep") as mock_sleep, \
+    with patch("engine.document_rag.vectorstore.embedding_functions.time.sleep") as mock_sleep, \
          patch("requests.post") as mock_post:
         resp = MagicMock()
         resp.raise_for_status.side_effect = requests.exceptions.HTTPError("404 model not found")

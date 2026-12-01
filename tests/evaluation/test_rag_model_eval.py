@@ -5,7 +5,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from core.messages import GENERATION_ERROR_ANSWER
+from engine.core.messages import GENERATION_ERROR_ANSWER
 from evaluation import bench_common
 
 SCRIPT = Path(__file__).resolve().parent.parent.parent / "scripts" / "run_rag_model_eval.py"

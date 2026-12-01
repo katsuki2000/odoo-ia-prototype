@@ -9,7 +9,7 @@ from unittest.mock import MagicMock
 import jwt
 import pytest
 
-from config import settings
+from engine.config import settings
 
 MODULE_PATH = Path(__file__).resolve().parents[2] / "odoo_addons/miro_ai/controllers/ask_flow.py"
 SECRET = "s" * 48

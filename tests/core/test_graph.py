@@ -4,13 +4,13 @@ from unittest.mock import MagicMock, patch
 import pytest
 from langchain_core.messages import HumanMessage
 
-from config.settings import RAG_TOP_K
-from core.schemas import AssistantResponse, LLMResponse, SourceReference
-from core.graph.graph import build_graph
-from core.graph.graph_nodes import contextualize, format_output, retrieve
-from core.messages import GENERATION_ERROR_ANSWER, NO_SOURCE_ANSWER
-from document_rag.generation.generate_node import generate, _parse_raw_json_answer
-from document_rag.generation.generate_helpers import verify_used_sources
+from engine.config.settings import RAG_TOP_K
+from engine.core.schemas import AssistantResponse, LLMResponse, SourceReference
+from engine.core.graph.graph import build_graph
+from engine.core.graph.graph_nodes import contextualize, format_output, retrieve
+from engine.core.messages import GENERATION_ERROR_ANSWER, NO_SOURCE_ANSWER
+from engine.document_rag.generation.generate_node import generate, _parse_raw_json_answer
+from engine.document_rag.generation.generate_helpers import verify_used_sources
 
 
 def test_generate_without_context_returns_no_source_answer():
@@ -22,13 +22,13 @@ def test_generate_without_context_returns_no_source_answer():
 
 def test_generation_failure_does_not_expose_the_exception_to_the_user():
     state = {'question': 'Où est le bureau ?', 'chat_history': [], 'retrieved_chunks': [{'document': 'd', 'source': 's'}]}
-    with patch('document_rag.generation.generate_node.invoke_llm', side_effect=RuntimeError('secret-host:11434')):
+    with patch('engine.document_rag.generation.generate_node.invoke_llm', side_effect=RuntimeError('secret-host:11434')):
         result = generate(state)
     assert result['response'].answer == GENERATION_ERROR_ANSWER
 
 
 def test_retrieve_node_lets_a_backend_failure_reach_the_pipeline():
-    with patch('core.graph.graph_nodes.quick_retrieve', side_effect=ConnectionError('embedding server unreachable')):
+    with patch('engine.core.graph.graph_nodes.quick_retrieve', side_effect=ConnectionError('embedding server unreachable')):
         with pytest.raises(ConnectionError):
             retrieve({'question': 'Comment déployer un module ?'})
 
@@ -47,7 +47,7 @@ def test_parse_raw_json_answer_rejects_unstructured_text():
     assert _parse_raw_json_answer('Réponse libre.') is None
 
 
-@patch('document_rag.generation.generate_node._build_llm')
+@patch('engine.document_rag.generation.generate_node._build_llm')
 def test_raw_invoke_response_is_parsed_after_structured_call_fails(mock_build_llm):
     llm = MagicMock()
     mock_build_llm.return_value = llm
@@ -65,7 +65,7 @@ def test_raw_invoke_response_is_parsed_after_structured_call_fails(mock_build_ll
 
 
 def _generate_with(chunks, used_sources):
-    with patch('document_rag.generation.generate_node._build_llm') as build_llm:
+    with patch('engine.document_rag.generation.generate_node._build_llm') as build_llm:
         llm = build_llm.return_value
         llm.with_structured_output.return_value.invoke.return_value = LLMResponse(
             answer='Voici la réponse.', confidence=0.8, used_sources=used_sources)
@@ -91,7 +91,7 @@ def test_without_declared_sources_any_retrieved_low_quality_scan_raises_the_ocr_
     assert not _generate_with([WIKI], []).ocr_warning
 
 
-@patch('document_rag.generation.generate_node._build_llm')
+@patch('engine.document_rag.generation.generate_node._build_llm')
 def test_the_ocr_warning_survives_the_raw_invoke_fallback(mock_build_llm):
     llm = mock_build_llm.return_value
     llm.with_structured_output.return_value.invoke.side_effect = RuntimeError('structured output unavailable')
@@ -131,7 +131,7 @@ def test_used_sources_deduplicate_same_document():
 
 def test_contextualize_stores_the_standalone_question():
     history = [HumanMessage(content='Quel est le total du bon BC-2025-00142 ?')]
-    with patch('core.graph.graph_nodes.standalone_question', return_value='Tranche du BC-2025-00142 ?') as rewrite:
+    with patch('engine.core.graph.graph_nodes.standalone_question', return_value='Tranche du BC-2025-00142 ?') as rewrite:
         update = contextualize({'question': 'Et sa tranche ?', 'chat_history': history})
     rewrite.assert_called_once_with('Et sa tranche ?', history)
     assert update == {'standalone_question': 'Tranche du BC-2025-00142 ?'}
@@ -139,14 +139,14 @@ def test_contextualize_stores_the_standalone_question():
 
 def test_retrieve_searches_with_the_standalone_question():
     state = {'question': 'Et sa tranche ?', 'standalone_question': 'Tranche du BC-2025-00142 ?'}
-    with patch('core.graph.graph_nodes.quick_retrieve', return_value=[]) as search:
+    with patch('engine.core.graph.graph_nodes.quick_retrieve', return_value=[]) as search:
         retrieve(state)
     search.assert_called_once_with('Tranche du BC-2025-00142 ?', top_k=RAG_TOP_K)
 
 
 def test_retrieve_puts_the_attached_files_before_the_retrieved_passages():
     attached = {'document': 'attached', 'metadata': {'source': 'a.txt'}}
-    with patch('core.graph.graph_nodes.quick_retrieve', return_value=[{'document': 'drive'}]):
+    with patch('engine.core.graph.graph_nodes.quick_retrieve', return_value=[{'document': 'drive'}]):
         chunks = retrieve({'question': 'q', 'attachment_chunks': [attached]})['retrieved_chunks']
     assert [chunk['document'] for chunk in chunks] == ['attached', 'drive']
 

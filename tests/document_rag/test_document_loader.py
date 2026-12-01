@@ -1,6 +1,6 @@
 import pytest
 
-from document_rag.ingestion.document_loader import load_document
+from engine.document_rag.ingestion.document_loader import load_document
 
 
 class PdfLoader:

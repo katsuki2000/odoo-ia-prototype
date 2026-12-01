@@ -4,8 +4,8 @@ from fastapi import APIRouter, Depends
 
 from api.auth import require_admin
 from api.schemas import IngestionStatusResponseV1
-from document_rag.ingestion.scheduler import INGESTION_STATUS
-from document_rag.vectorstore.chroma_manager import ChromaManager
+from engine.document_rag.ingestion.scheduler import INGESTION_STATUS
+from engine.document_rag.vectorstore.chroma_manager import ChromaManager
 
 router = APIRouter(prefix='/api/v1', dependencies=[Depends(require_admin)])
 

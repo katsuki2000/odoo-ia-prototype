@@ -22,7 +22,7 @@ project_root = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..
 sys.path.insert(0, project_root)
 sys.path.insert(0, os.path.join(project_root, "document_rag"))
 
-from document_rag.retrieval.search import (
+from engine.document_rag.retrieval.search import (
     BM25Index,
     _tokenize,
     hybrid_search,
@@ -30,8 +30,8 @@ from document_rag.retrieval.search import (
     retrieve,
     vector_search,
 )
-from document_rag.retrieval.search_ranking import select_top
-from document_rag.vectorstore.chroma_manager import ChromaManager
+from engine.document_rag.retrieval.search_ranking import select_top
+from engine.document_rag.vectorstore.chroma_manager import ChromaManager
 
 
 class TestTokenizer(unittest.TestCase):

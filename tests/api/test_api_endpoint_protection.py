@@ -10,7 +10,7 @@ import pytest
 from fastapi import HTTPException
 from fastapi.testclient import TestClient
 
-from config import settings
+from engine.config import settings
 
 from api import auth
 from api.main import app
@@ -103,10 +103,10 @@ def test_require_admin_accepts_only_a_true_admin_claim():
 
 
 def test_api_listens_on_loopback_by_default():
-    root = Path(__file__).resolve().parents[2]
+    addon = Path(__file__).resolve().parents[2] / "odoo_addons" / "miro_ai"
     env = {key: value for key, value in os.environ.items() if key != "API_HOST"}
     output = subprocess.run(
-        [sys.executable, "-c", "import config.settings as s; print(s.API_HOST)"],
-        cwd=root, env=env, capture_output=True, text=True, check=True,
+        [sys.executable, "-c", "import engine.config.settings as s; print(s.API_HOST)"],
+        cwd=addon, env=env, capture_output=True, text=True, check=True,
     ).stdout.strip().splitlines()[-1]
     assert output == "127.0.0.1"

@@ -14,7 +14,7 @@ import tempfile
 import unittest
 from unittest.mock import MagicMock, patch
 
-from document_rag.ingestion.pdf_loader import PDFLoader
+from engine.document_rag.ingestion.pdf_loader import PDFLoader
 
 
 class TestPDFLoader(unittest.TestCase):
@@ -112,7 +112,7 @@ class TestPDFLoader(unittest.TestCase):
             mock_page.extract_text.return_value = "Sample content " * 50
 
             with patch(
-                "document_rag.ingestion.pdf_loader.PdfReader", return_value=mock_reader
+                "engine.document_rag.ingestion.pdf_loader.PdfReader", return_value=mock_reader
             ):
                 result = self.loader.load_and_chunk(pdf_path)
 
@@ -155,7 +155,7 @@ class TestPDFLoader(unittest.TestCase):
             mock_page.extract_text.return_value = text
 
             with patch(
-                "document_rag.ingestion.pdf_loader.PdfReader", return_value=mock_reader
+                "engine.document_rag.ingestion.pdf_loader.PdfReader", return_value=mock_reader
             ):
                 result = self.loader.load_and_chunk(pdf_path)
 
@@ -186,9 +186,9 @@ class TestPDFLoader(unittest.TestCase):
         loader = PDFLoader(chunk_size=200, chunk_overlap=20, ocr_threshold=0.5)
         pdf_path = self._pdf_of_size(1000)
         ocr_text = "Texte reconnu par OCR sur la page scannee. " * 3
-        with patch("document_rag.ingestion.pdf_loader.PdfReader", return_value=self._reader_with_text("x" * 10)), \
-                patch("document_rag.ingestion.pdf_loader.pytesseract", MagicMock()), \
-                patch("document_rag.ingestion.pdf_loader.Image", MagicMock()), \
+        with patch("engine.document_rag.ingestion.pdf_loader.PdfReader", return_value=self._reader_with_text("x" * 10)), \
+                patch("engine.document_rag.ingestion.pdf_loader.pytesseract", MagicMock()), \
+                patch("engine.document_rag.ingestion.pdf_loader.Image", MagicMock()), \
                 patch.object(loader, "_extract_text_via_ocr", return_value=ocr_text) as ocr:
             result = loader.load_and_chunk(pdf_path)
 
@@ -201,9 +201,9 @@ class TestPDFLoader(unittest.TestCase):
     def test_ocr_is_skipped_at_or_above_the_threshold(self):
         loader = PDFLoader(chunk_size=200, chunk_overlap=20, ocr_threshold=0.5)
         pdf_path = self._pdf_of_size(100)
-        with patch("document_rag.ingestion.pdf_loader.PdfReader", return_value=self._reader_with_text("y" * 80)), \
-                patch("document_rag.ingestion.pdf_loader.pytesseract", MagicMock()), \
-                patch("document_rag.ingestion.pdf_loader.Image", MagicMock()), \
+        with patch("engine.document_rag.ingestion.pdf_loader.PdfReader", return_value=self._reader_with_text("y" * 80)), \
+                patch("engine.document_rag.ingestion.pdf_loader.pytesseract", MagicMock()), \
+                patch("engine.document_rag.ingestion.pdf_loader.Image", MagicMock()), \
                 patch.object(loader, "_extract_text_via_ocr", return_value="OCR") as ocr:
             result = loader.load_and_chunk(pdf_path)
 
@@ -228,7 +228,7 @@ class TestPDFLoader(unittest.TestCase):
             mock_page.extract_text.return_value = "Sample content. " * 100
 
             with patch(
-                "document_rag.ingestion.pdf_loader.PdfReader", return_value=mock_reader
+                "engine.document_rag.ingestion.pdf_loader.PdfReader", return_value=mock_reader
             ):
                 result = self.loader.load_and_chunk(pdf_path)
 

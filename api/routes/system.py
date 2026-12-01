@@ -7,9 +7,7 @@ from fastapi import APIRouter, Depends
 from fastapi.responses import RedirectResponse
 
 from api.auth import require_admin
-from config.settings import ODOO_DB
-from document_rag.vectorstore.chroma_manager import ChromaManager
-from erp_data.connector.odoo_connector import OdooConnector
+from engine.document_rag.vectorstore.chroma_manager import ChromaManager
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -23,11 +21,6 @@ def _probe(status: dict, service: str, check: Callable[[], object]) -> None:
         logger.exception('%s health check failed.', service)
         status['services'][service] = 'error'
         status['status'] = 'degraded'
-
-
-def _check_odoo() -> None:
-    connector = OdooConnector(db=ODOO_DB, technical=True)
-    connector.authenticate(connector.username)
 
 
 @router.get('/', include_in_schema=False)
@@ -47,6 +40,5 @@ def health_check_v1():
     """Check private dependencies for authenticated administrators."""
     status = {'status': 'ok', 'services': {}}
     _probe(status, 'chroma', lambda: ChromaManager().client.heartbeat())
-    _probe(status, 'odoo', _check_odoo)
     status['services']['llm'] = 'not checked'
     return status

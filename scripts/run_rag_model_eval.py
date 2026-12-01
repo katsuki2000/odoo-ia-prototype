@@ -40,16 +40,16 @@ import requests
 project_root = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(project_root))
 
-import config.settings as settings
+import engine.config.settings as settings
 from evaluation import run_store
 from evaluation.bench_common import (
     contains_fact, execute_runs, latency_percentiles, mean, normalize, pct, rescore_runs, result_label, run_on_model,
     seconds_text,
 )
 from evaluation.preflight import BackendUnavailable
-from core.graph.graph_nodes import retrieve
-from core.messages import GENERATION_ERROR_ANSWER
-from document_rag.generation.generate_node import generate
+from engine.core.graph.graph_nodes import retrieve
+from engine.core.messages import GENERATION_ERROR_ANSWER
+from engine.document_rag.generation.generate_node import generate
 
 QUESTIONS_PATH = project_root / 'evaluation' / 'data' / 'rag_eval_questions.json'
 CONTEXTS_PATH = project_root / 'captures' / 'rag_eval_contexts.json'

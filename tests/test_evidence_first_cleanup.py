@@ -7,14 +7,14 @@ from types import ModuleType, SimpleNamespace as NS
 import unittest
 from unittest.mock import Mock, patch
 
-from core.state import standalone_of
+from engine.core.state import standalone_of
 
-ROOT = Path(__file__).resolve().parents[1]
+ENGINE = Path(__file__).resolve().parents[1] / 'odoo_addons' / 'miro_ai' / 'engine'
 LOGGER = logging.getLogger(__name__)
 
 
 def load(path, names, namespace=None):
-    tree = ast.parse((ROOT / path).read_text())
+    tree = ast.parse((ENGINE / path).read_text())
     tree.body = [ast.ImportFrom(module='__future__', names=[ast.alias(name='annotations')], level=0)] + [
         node for node in tree.body if isinstance(node, (ast.FunctionDef, ast.ClassDef)) and node.name in names]
     for node in tree.body:
@@ -56,7 +56,7 @@ class OwnershipAndRetirementTests(unittest.TestCase):
         owned = Mock(return_value=[{'document': 'actual'}])
         ns = load('core/graph/graph_nodes.py', {'retrieve'}, {
             'quick_retrieve': owned, 'RAG_TOP_K': 10, 'standalone_of': standalone_of})
-        fake_graph = ModuleType('core.graph.graph')
+        fake_graph = ModuleType('engine.core.graph.graph')
         fake_graph.get_retriever = Mock(side_effect=AssertionError('compatibility target used'))
         with patch.dict('sys.modules', {fake_graph.__name__: fake_graph}):
             self.assertTrue(ns['retrieve']({'question': 'policy'})['retrieved_chunks'])

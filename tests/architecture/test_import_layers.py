@@ -10,12 +10,14 @@ import ast
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
+ADDON = ROOT / "odoo_addons" / "miro_ai"
+ENGINE = ADDON / "engine"
 
-ENGINES = ("document_rag", "erp_data")
-KERNEL = ("core.llm", "core.session", "core.schemas", "core.evidence")
-ORCHESTRATION = ("core.graph", "core.verification")
+ENGINES = ("engine.document_rag", "engine.erp_data")
+KERNEL = ("engine.core.llm", "engine.core.session", "engine.core.schemas", "engine.core.evidence")
+ORCHESTRATION = ("engine.core.graph", "engine.core.verification")
 
-PRODUCTION = ("api", "config", "core", *ENGINES)
+PRODUCTION = (ROOT / "api", ENGINE)
 TOOLING = ("evaluation", "scripts", "tests")
 
 KNOWN_VIOLATIONS = frozenset()
@@ -26,7 +28,8 @@ def _is_under(module, prefixes):
 
 
 def _module_name(path):
-    parts = list(path.relative_to(ROOT).with_suffix("").parts)
+    base = ADDON if ENGINE in path.parents else ROOT
+    parts = list(path.relative_to(base).with_suffix("").parts)
     if parts[-1] == "__init__":
         parts.pop()
     return ".".join(parts)
@@ -45,15 +48,13 @@ def _imported_modules(path):
                 module = ".".join(base + ([node.module] if node.module else []))
             else:
                 module = node.module or ""
-            if module == "core":
-                yield from (f"core.{alias.name}" for alias in node.names)
-            else:
-                yield module
+            yield module
+            yield from (f"{module}.{alias.name}" for alias in node.names)
 
 
 def _source_files():
-    for package in ("core", *ENGINES):
-        for path in sorted((ROOT / package).rglob("*.py")):
+    for package in ("core", "document_rag", "erp_data"):
+        for path in sorted((ENGINE / package).rglob("*.py")):
             if "tests" not in path.parts and not path.name.startswith("test_"):
                 yield path
 
@@ -88,8 +89,8 @@ def test_known_violations_are_still_present():
 def test_production_never_imports_the_tooling():
     found = {
         (_module_name(path), module)
-        for package in PRODUCTION
-        for path in sorted((ROOT / package).rglob("*.py"))
+        for directory in PRODUCTION
+        for path in sorted(directory.rglob("*.py"))
         for module in _imported_modules(path)
         if _is_under(module, TOOLING)
     }

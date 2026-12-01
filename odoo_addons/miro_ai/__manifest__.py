@@ -7,6 +7,14 @@
     'website': 'https://github.com/katsuki2000/odoo-ia-prototype',
     'license': 'LGPL-3',
     'depends': ['base', 'web'],
+    'external_dependencies': {
+        'python': [
+            'PIL', 'chromadb', 'docx', 'dotenv', 'filelock', 'google.auth', 'langchain_core', 'langchain_openai',
+            'langchain_text_splitters', 'langgraph', 'numpy', 'pdf2image', 'pydantic', 'pypdf', 'pytesseract',
+            'rank_bm25', 'requests',
+        ],
+        'bin': ['tesseract', 'pdftoppm'],
+    },
     'data': [
         'security/miro_ai_security.xml',
         'security/ir.model.access.csv',

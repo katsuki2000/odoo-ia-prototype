@@ -5,8 +5,8 @@ from unittest.mock import patch
 
 import pytest
 
-from config.google_drive import GoogleDriveSettings
-from document_rag.ingestion.scheduler import DRIVE_SYNC, INGESTION_STATUS, start_drive_sync_loop
+from engine.config.google_drive import GoogleDriveSettings
+from engine.document_rag.ingestion.scheduler import DRIVE_SYNC, INGESTION_STATUS, start_drive_sync_loop
 
 
 @pytest.mark.parametrize("settings", [
@@ -15,8 +15,8 @@ from document_rag.ingestion.scheduler import DRIVE_SYNC, INGESTION_STATUS, start
 ])
 def test_drive_sync_loop_stays_off_unless_configured_and_approved(settings):
     with (
-        patch("document_rag.ingestion.scheduler.GoogleDriveSettings.current", return_value=settings),
-        patch("document_rag.ingestion.scheduler.Thread") as mock_thread,
+        patch("engine.document_rag.ingestion.scheduler.GoogleDriveSettings.current", return_value=settings),
+        patch("engine.document_rag.ingestion.scheduler.Thread") as mock_thread,
     ):
         start_drive_sync_loop()
 
@@ -35,11 +35,11 @@ def test_drive_sync_loop_synchronizes_repeatedly_under_the_lock():
             second_event_written.set()
 
     with (
-        patch("document_rag.ingestion.scheduler.GoogleDriveSettings.current", return_value=settings),
-        patch("document_rag.ingestion.scheduler.ChromaManager"),
-        patch("document_rag.ingestion.scheduler.drive_sync_lock") as mock_lock,
-        patch("document_rag.ingestion.scheduler.configured_synchronizer", return_value=lambda: result) as mock_build,
-        patch("document_rag.ingestion.scheduler.write_ingestion_event", side_effect=record),
+        patch("engine.document_rag.ingestion.scheduler.GoogleDriveSettings.current", return_value=settings),
+        patch("engine.document_rag.ingestion.scheduler.ChromaManager"),
+        patch("engine.document_rag.ingestion.scheduler.drive_sync_lock") as mock_lock,
+        patch("engine.document_rag.ingestion.scheduler.configured_synchronizer", return_value=lambda: result) as mock_build,
+        patch("engine.document_rag.ingestion.scheduler.write_ingestion_event", side_effect=record),
     ):
         stop_event = start_drive_sync_loop()
         assert second_event_written.wait(timeout=5)
@@ -64,11 +64,11 @@ def test_drive_sync_loop_writes_nothing_when_nothing_changed():
 
     with (
         patch.dict(INGESTION_STATUS, {"last_ingestion_time": None}),
-        patch("document_rag.ingestion.scheduler.GoogleDriveSettings.current", return_value=settings),
-        patch("document_rag.ingestion.scheduler.ChromaManager"),
-        patch("document_rag.ingestion.scheduler.drive_sync_lock"),
-        patch("document_rag.ingestion.scheduler.configured_synchronizer", return_value=synchronize),
-        patch("document_rag.ingestion.scheduler.write_ingestion_event") as mock_write,
+        patch("engine.document_rag.ingestion.scheduler.GoogleDriveSettings.current", return_value=settings),
+        patch("engine.document_rag.ingestion.scheduler.ChromaManager"),
+        patch("engine.document_rag.ingestion.scheduler.drive_sync_lock"),
+        patch("engine.document_rag.ingestion.scheduler.configured_synchronizer", return_value=synchronize),
+        patch("engine.document_rag.ingestion.scheduler.write_ingestion_event") as mock_write,
     ):
         stop_event = start_drive_sync_loop()
         assert second_sync_started.wait(timeout=5)
@@ -92,11 +92,11 @@ def test_drive_sync_failure_is_logged_as_an_error():
         raise TimeoutError
 
     with (
-        patch("document_rag.ingestion.scheduler.GoogleDriveSettings.current", return_value=settings),
-        patch("document_rag.ingestion.scheduler.ChromaManager"),
-        patch("document_rag.ingestion.scheduler.drive_sync_lock"),
-        patch("document_rag.ingestion.scheduler.configured_synchronizer", return_value=fail),
-        patch("document_rag.ingestion.scheduler.write_ingestion_event", side_effect=record),
+        patch("engine.document_rag.ingestion.scheduler.GoogleDriveSettings.current", return_value=settings),
+        patch("engine.document_rag.ingestion.scheduler.ChromaManager"),
+        patch("engine.document_rag.ingestion.scheduler.drive_sync_lock"),
+        patch("engine.document_rag.ingestion.scheduler.configured_synchronizer", return_value=fail),
+        patch("engine.document_rag.ingestion.scheduler.write_ingestion_event", side_effect=record),
     ):
         stop_event = start_drive_sync_loop()
         assert written.wait(timeout=5)

@@ -14,7 +14,7 @@ from pathlib import Path
 
 import pytest
 
-from document_rag.vectorstore.chroma_manager import ChromaManager
+from engine.document_rag.vectorstore.chroma_manager import ChromaManager
 
 
 class TestIngestionPipeline(unittest.TestCase):
@@ -48,7 +48,7 @@ class TestIngestionPipeline(unittest.TestCase):
             txt_path = f.name
 
         try:
-            from document_rag.ingestion.wiki_loader import WikiLoader
+            from engine.document_rag.ingestion.wiki_loader import WikiLoader
 
             loader = WikiLoader()
             result = loader.load_text_file(txt_path)
@@ -89,7 +89,7 @@ class TestIngestionPipeline(unittest.TestCase):
             txt_path = f.name
 
         try:
-            from document_rag.ingestion.wiki_loader import WikiLoader
+            from engine.document_rag.ingestion.wiki_loader import WikiLoader
 
             loader = WikiLoader(chunk_size=200, chunk_overlap=20)
             result = loader.load_text_file(txt_path)
@@ -128,7 +128,7 @@ class TestIngestionPipeline(unittest.TestCase):
             txt_path = f.name
 
         try:
-            from document_rag.ingestion.wiki_loader import WikiLoader
+            from engine.document_rag.ingestion.wiki_loader import WikiLoader
 
             loader = WikiLoader()
             result = loader.load_text_file(txt_path)
@@ -176,7 +176,7 @@ class TestErrorHandling(unittest.TestCase):
 
     def test_corrupt_file_handling(self):
         """Test handling of corrupt files."""
-        from document_rag.ingestion.pdf_loader import PDFLoader
+        from engine.document_rag.ingestion.pdf_loader import PDFLoader
 
         loader = PDFLoader()
 
