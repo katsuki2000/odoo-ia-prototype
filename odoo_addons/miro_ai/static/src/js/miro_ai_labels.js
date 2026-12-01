@@ -23,5 +23,3 @@ export const exchangeCountLabel = (count) => _t("%s exchange(s)", count);
 export const verifyLinkLabel = (label) => _t("Check in Odoo: %s", label);
 
 export const truncatedFileLabel = (name) => _t("%s is long: only its beginning is used.", name);
-
-export const microphoneErrorLabel = () => _t("The microphone is not available.");

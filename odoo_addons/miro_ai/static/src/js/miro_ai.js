@@ -11,7 +11,6 @@ import {
     exchangeCountLabel,
     loadHistoryErrorLabel,
     loadSessionErrorLabel,
-    microphoneErrorLabel,
     senderLabel,
     systrayInitialContent,
     truncatedFileLabel,
@@ -54,7 +53,7 @@ function buildMessagesFromHistory(history) {
     return { messages, nextId };
 }
 
-/** Base64 content of a file or recording, without the data-URL prefix. */
+/** Base64 content of a file, without the data-URL prefix. */
 function readAsBase64(blob) {
     return new Promise((resolve, reject) => {
         const reader = new FileReader();
@@ -112,8 +111,6 @@ export class MiroAiSystray extends Component {
             sessions: [],
             attachments: [],
             uploading: false,
-            recording: false,
-            transcribing: false,
         });
 
         this.drawerMessages = useRef("drawerMessages");
@@ -288,10 +285,6 @@ export class MiroAiSystray extends Component {
         return null;
     }
 
-    get canRecord() {
-        return Boolean(navigator.mediaDevices && window.MediaRecorder);
-    }
-
     pickFile() {
         this.fileInput.el.click();
     }
@@ -324,43 +317,6 @@ export class MiroAiSystray extends Component {
     async removeAttachment(name) {
         if (await this.callRoute("/miro_ai/detach", { session_id: this.state.sessionId, name })) {
             this.state.attachments = this.state.attachments.filter((a) => a.name !== name);
-        }
-    }
-
-    /** Starts or stops the recording; the transcription lands in the question box for the user to review. */
-    async toggleRecording() {
-        if (this.state.recording) {
-            this.recorder.stop();
-            return;
-        }
-        try {
-            const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-            const parts = [];
-            this.recorder = new MediaRecorder(stream);
-            this.recorder.ondataavailable = (ev) => parts.push(ev.data);
-            this.recorder.onstop = () => {
-                stream.getTracks().forEach((track) => track.stop());
-                this.transcribe(new Blob(parts, { type: this.recorder.mimeType }));
-            };
-            this.recorder.start();
-            this.state.recording = true;
-        } catch (error) {
-            console.error("MIRO AI Systray: microphone unavailable:", error);
-            this.notification.add(microphoneErrorLabel(), { type: "danger" });
-        }
-    }
-
-    async transcribe(recording) {
-        this.state.recording = false;
-        this.state.transcribing = true;
-        let result = null;
-        try {
-            result = await this.callRoute("/miro_ai/transcribe", { audio_base64: await readAsBase64(recording) });
-        } finally {
-            this.state.transcribing = false;
-        }
-        if (result && result.text) {
-            this.state.inputQuestion = `${this.state.inputQuestion} ${result.text}`.trim();
         }
     }
 

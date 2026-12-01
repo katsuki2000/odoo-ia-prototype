@@ -35,7 +35,7 @@ def _upload_error_message(status_code):
     messages = {
         400: _("The file could not be read."),
         409: _("Too many files are attached to this conversation."),
-        413: _("This file or recording is too large."),
+        413: _("This file is too large."),
         415: _("This file type is not supported. Use PDF, DOCX, TXT, MD, PNG, JPG or WEBP."),
         422: _("Nothing readable was found."),
     }
@@ -252,17 +252,6 @@ class MiroAiController(http.Controller):
         if not (session_id and name):
             return {'error': _("No file received.")}
         return _relay(f"/api/v1/sessions/{quote(session_id, safe='')}/attachments/{quote(name, safe='')}", delete=True)
-
-    @http.route('/miro_ai/transcribe', type='json', auth='user', methods=['POST'])
-    def transcribe(self, audio_base64=None, **kwargs):
-        """Text spoken in a recording (base64): {'text'} or {'error'}."""
-        if not audio_base64:
-            return {'error': _("No recording received.")}
-        payload = {"audio_base64": audio_base64}
-        language = request.env.context.get('lang') or request.env.user.lang
-        if language:
-            payload["language"] = language
-        return _relay("/api/v1/transcriptions", payload)
 
     @http.route('/miro_ai/sessions', type='json', auth='user', methods=['POST'])
     def sessions(self, limit=30, **kwargs):

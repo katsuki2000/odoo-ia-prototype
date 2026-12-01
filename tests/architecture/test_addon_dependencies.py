@@ -7,7 +7,6 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 ADDON = ROOT / "odoo_addons" / "miro_ai"
-OPTIONAL_IMPORTS = {"faster_whisper"}
 PROVIDED_BY_ODOO = {"odoo"}
 
 
@@ -35,7 +34,7 @@ def _third_party_imports():
                 found.update(alias.name.split(".")[0] for alias in node.names)
             elif isinstance(node, ast.ImportFrom) and not node.level and node.module:
                 found.add(node.module.split(".")[0])
-    return found - set(sys.stdlib_module_names) - PROVIDED_BY_ODOO - OPTIONAL_IMPORTS
+    return found - set(sys.stdlib_module_names) - PROVIDED_BY_ODOO
 
 
 def _declared_modules():

@@ -66,8 +66,6 @@ ATTACHMENT_MAX_PER_SESSION = 3
 ATTACHMENT_MAX_OCR_PAGES = 5
 ATTACHMENT_IMAGE_MAX_SIDE = 1536
 ATTACHMENT_VISION_MAX_TOKENS = 3000
-STT_MODEL = 'small'
-STT_MAX_AUDIO_BYTES = 10 * 1024 * 1024
 
 # ---------------------------------------------------------------------------
 # Odoo connection (secrets and addresses from .env)

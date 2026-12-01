@@ -330,7 +330,7 @@
     }
 }
 
-/* Attach-file and dictation buttons, and the chips of the attached files */
+/* Attach-file button and the chips of the attached files */
 .miro-input-btn {
     width: 34px;
     height: 34px;
@@ -340,12 +340,6 @@
     background: transparent;
     border: 1px solid #cbd5e1;
     border-radius: 6px;
-}
-
-.miro-input-btn.recording {
-    color: #ffffff;
-    background-color: #dc3545;
-    border-color: #dc3545;
 }
 
 .miro-attachments {
