@@ -13,7 +13,7 @@ from api.schemas import AskJobAcceptedV1, AskJobRequestV1, AskJobStatusV1, AskRe
 from core.graph.graph import query_graph
 from core.schemas import QueryRoute
 from core.session.session_store import get_session, update_session
-from document_rag.attachments.store import attachment_chunks
+from document_rag.attachments.store import attachment_chunks, mark_attachments_sent
 
 logger = logging.getLogger(__name__)
 
@@ -53,6 +53,7 @@ def _answer_question(request: AskRequestV1, accept_language: str | None, user: d
             attachment_chunks=attachment_chunks(request.session_id, owner_uid=uid),
         )
 
+        mark_attachments_sent(request.session_id, owner_uid=uid)
         update_session(
             request.session_id,
             chat_history + [HumanMessage(content=request.question), AIMessage(content=response.answer)],

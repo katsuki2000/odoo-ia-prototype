@@ -17,6 +17,7 @@ from document_rag.generation.generate_helpers import (
     verify_used_sources as _verify_used_sources,
     compute_rag_confidence,
     parse_raw_json_answer as _parse_raw_json_answer,
+    question_content,
     strip_source_aliases as _strip_source_aliases,
 )
 
@@ -55,7 +56,7 @@ def generate(state: RAGState) -> dict:
     context_text = _format_context(alias_map)
 
     chat_history = state.get("chat_history", [])
-    messages = build_messages(question, context_text, chat_history)
+    messages = build_messages(question_content(question, chunks), context_text, chat_history)
 
     _llm_call_count = 0
     structured_failed = False

@@ -16,20 +16,20 @@ router = APIRouter(prefix='/api/v1')
 
 @router.post('/sessions/{session_id}/attachments', response_model=AttachmentV1)
 def attach_file(session_id: str, upload: AttachmentUploadV1, user: dict = Depends(get_current_user)):
-    """Read a file and keep its text for the documentary answers of this conversation only."""
+    """Read a file and keep its content for the documentary answers of this conversation only."""
     content = decode_upload(upload.content_base64, ATTACHMENT_MAX_BYTES)
     name = PurePosixPath(upload.filename.replace('\\', '/')).name
     try:
-        text = read_attachment(name, content)
+        attachment = read_attachment(name, content)
     except UnsupportedAttachment:
         raise HTTPException(status_code=415, detail='Unsupported file type.') from None
     except UnreadableAttachment:
         raise HTTPException(status_code=422, detail='No readable text in this file.') from None
     try:
-        truncated = add_attachment(session_id, name, text, owner_uid=user['uid'])
+        truncated = add_attachment(session_id, name, attachment, owner_uid=user['uid'])
     except AttachmentLimitReached:
         raise HTTPException(status_code=409, detail='Too many files attached.') from None
-    return AttachmentV1(name=name, characters=min(len(text), ATTACHMENT_MAX_CHARS), truncated=truncated)
+    return AttachmentV1(name=name, characters=min(len(attachment.text), ATTACHMENT_MAX_CHARS), truncated=truncated)
 
 
 @router.delete('/sessions/{session_id}/attachments/{name}', status_code=204)
