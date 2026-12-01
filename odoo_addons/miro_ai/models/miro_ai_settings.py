@@ -1,10 +1,7 @@
-"""Configuration model of the MIRO AI assistant: backend URL, request timeout, signing secret."""
-import secrets
+"""Configuration model of the MIRO AI assistant: response time limit and log retention."""
 from odoo import _, models, fields, api
 from odoo.exceptions import UserError
 
-MIN_SIGNING_SECRET_BYTES = 32
-DEFAULT_API_URL = 'http://127.0.0.1:8000'
 DEFAULT_LOG_RETENTION_DAYS = 7
 
 
@@ -16,14 +13,6 @@ class MiroAiSettings(models.Model):
         string='Configuration name',
         required=True,
         default='Main MIRO AI configuration'
-    )
-
-    # Backend connection
-    api_url = fields.Char(
-        string='MIRO API URL',
-        required=True,
-        default=DEFAULT_API_URL,
-        help='Root address of the MIRO FastAPI server (e.g. http://127.0.0.1:8000)'
     )
     request_timeout = fields.Integer(
         string='Maximum response time (s)',
@@ -39,15 +28,6 @@ class MiroAiSettings(models.Model):
         help='Requests older than this are deleted automatically every day, '
              'from the users\' history.'
     )
-    api_token = fields.Char(
-        string='API secret token (JWT secret)',
-        default=lambda self: secrets.token_urlsafe(48),
-        groups='base.group_system,miro_ai.group_miro_ai_admin',
-        copy=False,
-        help='Secret shared with the MIRO backend (the server\'s JWT_SECRET variable): '
-             'random, at least 32 bytes, identical on both sides. '
-             'Read and write restricted to administrators.'
-    )
 
     _sql_constraints = [
         ('request_timeout_min', 'CHECK(request_timeout >= 10)',
@@ -55,17 +35,6 @@ class MiroAiSettings(models.Model):
         ('log_retention_days_min', 'CHECK(log_retention_days >= 1)',
          'The retention period must be at least 1 day.'),
     ]
-
-    def get_signing_secret(self):
-        self.ensure_one()
-        secret = self.api_token or ''
-        if len(secret.encode('utf-8')) < MIN_SIGNING_SECRET_BYTES:
-            raise UserError(_(
-                "The MIRO AI signing secret is not configured: set a random secret of at least "
-                "%s bytes in the MIRO AI settings, identical to the server's JWT_SECRET.",
-                MIN_SIGNING_SECRET_BYTES,
-            ))
-        return secret
 
     @api.model_create_multi
     def create(self, vals_list):

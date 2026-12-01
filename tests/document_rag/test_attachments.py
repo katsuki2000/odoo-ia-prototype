@@ -1,5 +1,6 @@
 """Reading and ephemeral storage of the files attached to a conversation."""
 
+import base64
 import io
 
 import docx
@@ -8,7 +9,8 @@ from PIL import Image
 from pypdf import PdfWriter
 
 from engine.config import settings
-from engine.document_rag.attachments import reader, store
+from engine.document_rag.attachments import attach, reader, store
+from engine.document_rag.attachments.attach import AttachmentTooLarge, InvalidAttachment, attach_file
 from engine.document_rag.attachments.reader import UnreadableAttachment, UnsupportedAttachment, read_attachment
 
 
@@ -115,4 +117,33 @@ def test_removed_file_leaves_the_conversation():
     store.add_attachment('s1', 'a.txt', 'text', owner_uid=7)
     store.remove_attachment('s1', 'a.txt', owner_uid=7)
     store.remove_attachment('s1', 'unknown.txt', owner_uid=7)
+    assert store.attachment_chunks('s1', owner_uid=7) == []
+
+
+def _base64(content):
+    return base64.b64encode(content).decode()
+
+
+def test_attached_file_is_stored_under_its_base_name():
+    assert attach_file('s1', 'C:\\docs\\note.txt', _base64(b'hello'), owner_uid=7) == {
+        'name': 'note.txt', 'characters': 5, 'truncated': False}
+    assert store.attachment_chunks('s1', owner_uid=7)[0]['document'] == 'hello'
+
+
+def test_invalid_base64_is_refused():
+    with pytest.raises(InvalidAttachment):
+        attach_file('s1', 'a.txt', '%%%', owner_uid=7)
+
+
+def test_oversized_upload_is_refused_before_it_is_decoded(monkeypatch):
+    monkeypatch.setattr(attach, 'ATTACHMENT_MAX_BYTES', 3)
+    with pytest.raises(AttachmentTooLarge):
+        attach_file('s1', 'a.txt', _base64(b'x' * 100), owner_uid=7)
+
+
+def test_unusable_files_are_not_stored():
+    with pytest.raises(UnsupportedAttachment):
+        attach_file('s1', 'a.zip', _base64(b'x'), owner_uid=7)
+    with pytest.raises(UnreadableAttachment):
+        attach_file('s1', 'a.txt', _base64(b'  '), owner_uid=7)
     assert store.attachment_chunks('s1', owner_uid=7) == []

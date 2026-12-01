@@ -35,18 +35,6 @@ def test_erp_data_orm_helpers_uses_configured_llm():
         assert isinstance(_build_llm(temperature=0.0), ChatOpenAI)
 
 
-def test_health_check_v1_never_exposes_the_llm_endpoint():
-    from api.routes.system import health_check_v1
-    with patch("engine.config.settings.LLM_BASE_URL", "http://localhost:11434/v1"), \
-         patch("api.routes.system.ChromaManager") as mock_chroma:
-        mock_chroma.return_value.client.heartbeat.return_value = 1
-
-        status = health_check_v1()
-        assert status["status"] == "ok"
-        assert status["services"]["llm"] == "not checked"
-        assert "localhost:11434" not in str(status)
-
-
 def test_get_chat_llm_requires_an_explicit_temperature():
     with pytest.raises(TypeError):
         get_chat_llm()

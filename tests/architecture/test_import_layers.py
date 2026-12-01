@@ -17,7 +17,7 @@ ENGINES = ("engine.document_rag", "engine.erp_data")
 KERNEL = ("engine.core.llm", "engine.core.session", "engine.core.schemas", "engine.core.evidence")
 ORCHESTRATION = ("engine.core.graph", "engine.core.verification")
 
-PRODUCTION = (ROOT / "api", ENGINE)
+PRODUCTION = (ADDON,)
 TOOLING = ("evaluation", "scripts", "tests")
 
 KNOWN_VIOLATIONS = frozenset()

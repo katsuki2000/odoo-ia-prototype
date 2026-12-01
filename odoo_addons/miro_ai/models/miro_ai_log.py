@@ -62,7 +62,7 @@ class MiroAiLog(models.Model):
     response_time_ms = fields.Integer(
         string='Response time (ms)',
         readonly=True,
-        help='Time taken to query the FastAPI backend, in milliseconds.'
+        help='Time taken to answer the question, in milliseconds.'
     )
     sources_text = fields.Text(
         string='Sources (raw JSON)',

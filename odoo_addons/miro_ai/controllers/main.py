@@ -1,29 +1,21 @@
-"""Odoo controller for the MIRO AI assistant: starts questions on the backend and relays their answers."""
+"""Odoo controller of the MIRO AI assistant: questions run in the engine, inside the Odoo process."""
 import logging
 import time
-import uuid
-from urllib.parse import quote
 
 from odoo import _, http
-from odoo.exceptions import UserError
 from odoo.http import request
 
-from .ask_flow import backend_headers, is_job_id, issue_requester_key, requester_scope, revoke_requester_keys
-from .backend_client import (
-    BackendError, BackendInvalidResponse, delete_from_backend, get_from_backend, job_response_object,
-    post_to_backend, response_json_object,
-)
+from ..engine.core.graph.answer import answer_question
+from ..engine.core.graph.graph import SOURCE_MODES
+from ..engine.core.session.ask_jobs import JobCapacityError, ask_jobs
+from ..engine.document_rag.attachments.attach import AttachmentTooLarge, InvalidAttachment, attach_file
+from ..engine.document_rag.attachments.reader import UnreadableAttachment, UnsupportedAttachment
+from ..engine.document_rag.attachments.store import AttachmentLimitReached, remove_attachment
 from .verify_link import stored_verify_link, verify_link
 
 _logger = logging.getLogger(__name__)
 
-BACKEND_REPLY_TIMEOUT_SECONDS = 10
 METADATA_FIELDS = ('route', 'confidence', 'verify_link')
-
-
-def _settings_and_secret():
-    settings = request.env['miro.ai.settings'].sudo().get_active_settings()
-    return settings, settings.get_signing_secret()
 
 
 def _unavailable_message():
@@ -31,38 +23,19 @@ def _unavailable_message():
              "if the problem persists, contact the administrator.")
 
 
-def _upload_error_message(status_code):
-    messages = {
-        400: _("The file could not be read."),
-        409: _("Too many files are attached to this conversation."),
-        413: _("This file is too large."),
-        415: _("This file type is not supported. Use PDF, DOCX, TXT, MD, PNG, JPG or WEBP."),
-        422: _("Nothing readable was found."),
-    }
-    return messages.get(status_code) or _unavailable_message()
+def _attachment_error_message(error):
+    return {
+        InvalidAttachment: _("The file could not be read."),
+        AttachmentLimitReached: _("Too many files are attached to this conversation."),
+        AttachmentTooLarge: _("This file is too large."),
+        UnsupportedAttachment: _("This file type is not supported. Use PDF, DOCX, TXT, MD, PNG, JPG or WEBP."),
+        UnreadableAttachment: _("Nothing readable was found."),
+    }[type(error)]
 
 
-def _relay(path, payload=None, *, delete=False):
-    """Call the backend as the current user; the body of its answer, or {'error': message}."""
-    try:
-        settings, secret_key = _settings_and_secret()
-    except UserError as err:
-        return {'error': err.args[0]}
-    company_id, groups = requester_scope(request.env)
-    headers = backend_headers(secret_key, request.env.user, company_id, groups)
-    api_url = settings.api_url.rstrip('/')
-    try:
-        if delete:
-            resp = delete_from_backend(api_url, path, headers, settings.request_timeout)
-        else:
-            resp = post_to_backend(api_url, path, headers, payload, settings.request_timeout)
-        if resp.status_code >= 400:
-            _logger.error("Backend HTTP error %s: %s", resp.status_code, resp.text)
-            return {'error': _upload_error_message(resp.status_code)}
-        return response_json_object(resp) if resp.content else {}
-    except BackendError as error:
-        _logger.exception("Backend unreachable: %s", error)
-        return {'error': _unavailable_message()}
+def requester_company(env, company_id=None):
+    """The company active in the web client when it is one of the user's own, else the user's default company."""
+    return company_id if company_id in env.user.company_ids.ids else env.company.id
 
 
 def _log_exchange(question, answer, session_id, elapsed_ms, sources=(), state='success', metadata=None):
@@ -94,22 +67,18 @@ def _checked_verify_link(link):
     return {'model': model, 'label': env['ir.model']._get(model).name, 'domain': link['domain']}
 
 
-def _verify_link_payload(evidence_dossier):
-    """Link to the list the agent read, under the rights of the current user; None when not possible."""
-    return _checked_verify_link(verify_link(evidence_dossier))
-
-
-def _answer_payload(data, session_id):
-    answer = data.get('answer', _("The backend returned no answer."))
-    if data.get('ocr_warning'):
+def _answer_payload(response, session_id):
+    answer = response.answer
+    if response.ocr_warning:
         answer += "\n\n" + _("Warning: this information comes from a scanned document whose reading quality is limited.")
+    evidence_dossier = [evidence.model_dump() for evidence in response.evidence_dossier]
     return {
         'answer': answer,
-        'sources': data.get('sources', []),
-        'session_id': data.get('session_id', session_id),
-        'route': data.get('route'),
-        'confidence': data.get('confidence', 1.0),
-        'verify_link': _verify_link_payload(data.get('evidence_dossier')),
+        'sources': [source.model_dump() for source in response.sources],
+        'session_id': session_id,
+        'route': response.route,
+        'confidence': response.confidence,
+        'verify_link': _checked_verify_link(verify_link(evidence_dossier)),
     }
 
 
@@ -117,126 +86,52 @@ class MiroAiController(http.Controller):
 
     @http.route('/miro_ai/ask', type='json', auth='user', methods=['POST'])
     def ask(self, question=None, session_id=None, source_mode=None, company_id=None, **kwargs):
-        """Start the question on the backend and return its job id; /miro_ai/ask_result returns the answer."""
+        """Start the question in the background and return its job id; /miro_ai/ask_result returns the answer."""
         if not question or not question.strip():
             return {'answer': _("Please ask a question."), 'sources': []}
-        if source_mode not in ("documents", "system"):
+        if source_mode not in SOURCE_MODES:
             return {'answer': _("Please choose a source."), 'sources': []}
         question = question.strip()
+        env = request.env
+        uid, db = env.uid, env.cr.dbname
+        company_id = requester_company(env, company_id)
+        language = env.context.get('lang') or env.user.lang
+        session_id = session_id or f"odoo_session_{uid}_{int(time.time())}"
         try:
-            settings, secret_key = _settings_and_secret()
-        except UserError as err:
-            return {'answer': err.args[0], 'sources': []}
-
-        user = request.env.user
-        company_id, groups = requester_scope(request.env, company_id)
-        effective_session = session_id or f"odoo_session_{user.id}_{int(time.time())}"
-        job_id = uuid.uuid4().hex
-        revoke_requester_keys(request.env)
-        headers = backend_headers(secret_key, user, company_id, groups, issue_requester_key(request.env, job_id))
-        payload = {
-            "job_id": job_id,
-            "question": question,
-            "session_id": effective_session,
-            "company_id": company_id,
-            "source_mode": source_mode,
-        }
-        interface_language = request.env.context.get('lang') or user.lang
-        if interface_language:
-            payload["language"] = interface_language
-
-        api_url = settings.api_url.rstrip('/')
-        start_time = time.time()
-        try:
-            resp = post_to_backend(
-                api_url, "/api/v1/ask/jobs", headers, payload, BACKEND_REPLY_TIMEOUT_SECONDS)
-            if resp.status_code == 202:
-                return {'job_id': job_id, 'session_id': effective_session}
-            _logger.error("Backend HTTP error %s: %s", resp.status_code, resp.text)
-            if resp.status_code == 429:
-                message = _("The assistant is busy answering other questions. Please try again in a moment.")
-            else:
-                message = _unavailable_message()
-        except BackendError as error:
-            _logger.exception("Backend unreachable: %s", error)
-            message = _unavailable_message()
-        revoke_requester_keys(request.env, job_id)
-        _log_exchange(question, message, effective_session, int((time.time() - start_time) * 1000), state='error')
-        return {'answer': message, 'sources': []}
+            job_id = ask_jobs.submit(
+                uid, question,
+                lambda: answer_question(question, session_id, source_mode, uid, company_id, language, db))
+        except JobCapacityError:
+            message = _("The assistant is busy answering other questions. Please try again in a moment.")
+            _log_exchange(question, message, session_id, 0, state='error')
+            return {'answer': message, 'sources': []}
+        return {'job_id': job_id, 'session_id': session_id}
 
     @http.route('/miro_ai/ask_result', type='json', auth='user', methods=['POST'])
     def ask_result(self, job_id=None, session_id=None, **kwargs):
-        """Return {'status': 'pending'} while the backend is working, then the answer."""
-        if not is_job_id(job_id):
-            return {'answer': _("Unknown question."), 'sources': []}
-        result = self._fetch_answer(job_id, session_id)
-        if result.get('status') != 'pending':
-            revoke_requester_keys(request.env, job_id)
-        return result
-
-    def _fetch_answer(self, job_id, session_id):
-        try:
-            settings, secret_key = _settings_and_secret()
-        except UserError as err:
-            return {'answer': err.args[0], 'sources': []}
-        company_id, groups = requester_scope(request.env)
-        headers = backend_headers(secret_key, request.env.user, company_id, groups)
-        api_url = settings.api_url.rstrip('/')
-        try:
-            resp = get_from_backend(
-                api_url, f"/api/v1/ask/jobs/{job_id}", headers, BACKEND_REPLY_TIMEOUT_SECONDS)
-        except BackendError as error:
-            _logger.exception("Backend unreachable: %s", error)
-            return {'answer': _unavailable_message(), 'sources': []}
-        if resp.status_code == 404:
+        """Return {'status': 'pending'} while the question is being answered, then the answer."""
+        job = ask_jobs.get(str(job_id), request.env.uid)
+        if job is None:
             return {'answer': _("This answer is no longer available. Please ask the question again."), 'sources': []}
-        if resp.status_code != 200:
-            _logger.error("Backend HTTP error %s: %s", resp.status_code, resp.text)
-            return {'answer': _unavailable_message(), 'sources': []}
-
-        try:
-            job = job_response_object(resp)
-        except BackendInvalidResponse as error:
-            _logger.error("Invalid backend job response: %s", error)
-            return {'answer': _unavailable_message(), 'sources': []}
-
-        question = job.get('question')
-        elapsed_ms = job.get('elapsed_ms')
-        status = job.get('status')
-        if status == 'done':
-            result = job.get('result')
-            if not isinstance(result, dict):
-                return {'answer': _unavailable_message(), 'sources': []}
-            payload = _answer_payload(result, session_id)
+        if job.status == 'done':
+            payload = _answer_payload(job.result, session_id)
             _log_exchange(
-                question, payload.get('answer'), payload.get('session_id'), elapsed_ms,
-                payload.get('sources', []),
-                metadata={name: payload.get(name) for name in METADATA_FIELDS},
+                job.question, payload['answer'], session_id, job.elapsed_ms, payload['sources'],
+                metadata={name: payload[name] for name in METADATA_FIELDS},
             )
             return payload
-        if status == 'pending':
-            timeout = settings.request_timeout
-            if elapsed_ms <= timeout * 1000:
+        if job.status == 'pending':
+            timeout = request.env['miro.ai.settings'].sudo().get_active_settings().request_timeout
+            if job.elapsed_ms <= timeout * 1000:
                 return {'status': 'pending'}
             message = _(
                 "The server did not answer within %(timeout)s s: the answer is too slow. "
                 "Try again, or ask your admin to increase the timeout in the MIRO AI settings.",
                 timeout=timeout,
             )
-        elif status == 'error':
-            error_status = job.get('error_status')
-            if type(error_status) is not int:
-                _logger.error("Backend failed job without a valid HTTP status.")
-                error_status = 502
-            _logger.error(
-                "Backend job failed with HTTP %s: %s",
-                error_status, job.get('error_detail', ''),
-            )
-            message = _unavailable_message()
         else:
-            _logger.error("Backend returned unknown job status: %r", status)
             message = _unavailable_message()
-        _log_exchange(question, message, session_id, elapsed_ms, state='error')
+        _log_exchange(job.question, message, session_id, job.elapsed_ms, state='error')
         return {'answer': message, 'sources': []}
 
     @http.route('/miro_ai/attach', type='json', auth='user', methods=['POST'])
@@ -244,14 +139,18 @@ class MiroAiController(http.Controller):
         """Attach a file (base64) to the conversation: {'name', 'characters', 'truncated'} or {'error'}."""
         if not (session_id and filename and content_base64):
             return {'error': _("No file received.")}
-        return _relay(f"/api/v1/sessions/{quote(session_id, safe='')}/attachments",
-                      {"filename": filename, "content_base64": content_base64})
+        try:
+            return attach_file(session_id, filename, content_base64, owner_uid=request.env.uid)
+        except (InvalidAttachment, AttachmentLimitReached, AttachmentTooLarge,
+                UnsupportedAttachment, UnreadableAttachment) as error:
+            return {'error': _attachment_error_message(error)}
 
     @http.route('/miro_ai/detach', type='json', auth='user', methods=['POST'])
     def detach(self, session_id=None, name=None, **kwargs):
         if not (session_id and name):
             return {'error': _("No file received.")}
-        return _relay(f"/api/v1/sessions/{quote(session_id, safe='')}/attachments/{quote(name, safe='')}", delete=True)
+        remove_attachment(session_id, name, owner_uid=request.env.uid)
+        return {}
 
     @http.route('/miro_ai/sessions', type='json', auth='user', methods=['POST'])
     def sessions(self, limit=30, **kwargs):

@@ -13,7 +13,7 @@
             <field name="name">MIRO AI Administrator</field>
             <field name="category_id" ref="module_category_miro_ai"/>
             <field name="implied_ids" eval="[(4, ref('base.group_user'))]"/>
-            <field name="comment">Can configure the API.</field>
+            <field name="comment">Can configure the assistant.</field>
         </record>
     </data>
 

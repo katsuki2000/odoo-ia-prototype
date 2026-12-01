@@ -100,25 +100,8 @@ GOOGLE_DRIVE_FOLDER_IDS = tuple(dict.fromkeys(
 GOOGLE_DRIVE_APPROVED_FOR_RAG = os.getenv('GOOGLE_DRIVE_APPROVED_FOR_RAG', '').lower() == 'true'
 
 # ---------------------------------------------------------------------------
-# Authentication
+# Background questions
 # ---------------------------------------------------------------------------
-JWT_SECRET = os.getenv('JWT_SECRET', '')
-JWT_ALGORITHM = 'HS256'
-JWT_SECRET_MIN_BYTES = 32
-
-# ---------------------------------------------------------------------------
-# API server
-# ---------------------------------------------------------------------------
-API_HOST = os.getenv('API_HOST', '127.0.0.1')
-API_PORT = int(os.getenv('API_PORT', '8000'))
-
-
-def parse_cors_origins(raw: str) -> list[str]:
-    origins = [origin.strip().rstrip('/') for origin in raw.split(',')]
-    return [origin for origin in origins if origin and origin != '*']
-
-
-CORS_ALLOWED_ORIGINS = parse_cors_origins(os.getenv('CORS_ALLOWED_ORIGINS', ''))
 ASK_JOB_WORKERS = 2
 ASK_JOB_MAX_PENDING = 20
 ASK_JOB_TTL_SECONDS = 1800
@@ -132,7 +115,6 @@ OBSERVATION_PREVIEW_CHARS = 300
 # Diagnostic file of the agent's reasoning hops (question preview, tool arguments, result excerpts): on unless disabled.
 REASONING_TRACE_ENABLED = os.getenv('REASONING_TRACE_ENABLED', 'true').lower() == 'true'
 CHAT_HISTORY_MAX_MESSAGES = 10
-LOG_LEVEL = 'INFO'
 
 # ---------------------------------------------------------------------------
 # Guardrails

@@ -58,13 +58,11 @@ git clone https://github.com/katsuki2000/odoo-ia-prototype.git
 cd odoo-ia-prototype
 ```
 
-### Step 2 : Create the Python virtual environment and install dependencies
+### Step 2 : Install Odoo 17 (if not already present)
 
 ```bash
-python3 -m venv .venv
-source .venv/bin/activate
-pip install --upgrade pip
-pip install -r requirements.txt
+cd ~
+git clone https://github.com/odoo/odoo.git --branch 17.0 --depth 1 odoo-17.0
 ```
 
 ### Step 3 : Configure the `.env` file
@@ -82,16 +80,24 @@ The `.env` holds **secrets, service addresses, and paths that vary by machine or
 OLLAMA_HOST=http://<aws-instance-address>:11434
 ```
 
-### Step 4 : Install Odoo 17 (if not already present)
+### Step 4 : Install the Python dependencies
+
+Odoo and the addon share one virtual environment. Where both pin the same package, the addon's version wins, so those seven pins are removed from Odoo's list:
 
 ```bash
-cd ~
-# Clone Odoo 17 Community
-git clone https://github.com/odoo/odoo.git --branch 17.0 --depth 1 odoo-17.0
+cd ~/odoo-17.0
+python3 -m venv .venv
+source .venv/bin/activate
+pip install --upgrade pip
+grep -viE '^(idna|jinja2|markupsafe|pillow|python-dateutil|requests|urllib3)\b' requirements.txt > /tmp/odoo_requirements.txt
+pip install -r /tmp/odoo_requirements.txt -r ~/odoo-ia-prototype/odoo_addons/miro_ai/requirements.txt
+pip check
+```
 
-# Install Odoo Python dependencies
-cd odoo-17.0
-pip install -r requirements.txt
+The addon also needs the `tesseract` and `pdftoppm` programs (OCR of scanned PDFs). Odoo refuses to install the module when a dependency is missing:
+
+```bash
+sudo apt install -y tesseract-ocr tesseract-ocr-fra poppler-utils
 ```
 
 ### Step 5 : Configure PostgreSQL for Odoo
@@ -116,9 +122,15 @@ db_port = 5432
 db_user = odoo
 db_password = odoo
 addons_path = addons,<path-to-this-repository>/odoo_addons
+workers = 0
+limit_time_real_cron = 3600
 ```
 
 *(Replace `<path-to-this-repository>` with the absolute path where you cloned this repository.)*
+
+- `workers = 0` is required: pending answers, conversations, attached files and the writer of the vector index live in the memory of one process.
+- `limit_time_real_cron` bounds one pass of the Drive synchronization. Without it, Odoo applies `limit_time_real` (120 s) and restarts the server during a long first indexing.
+- Use one database per instance: the vector index and the conversations are not separated by database.
 
 ### Step 7 : Verify the custom Odoo modules
 
@@ -142,74 +154,40 @@ python3 odoo-bin -c odoo.conf -d odoo-dev -i maintenance --stop-after-init
 
 ### Step 9 : Synchronize the documents into the vector store (ChromaDB)
 
-The documents live in the approved Google Drive folders (subfolders included; PDF, markdown, text and docx files, Google Docs are exported to docx). The API synchronizes them into the vector store at startup, then every 5 minutes (`sync_interval` in `engine/config/google_drive.py`): new and changed files are added, and the chunks of files that left the approved folders are removed. It needs `GOOGLE_DRIVE_FOLDER_IDS`, `GOOGLE_DRIVE_APPROVED_FOR_RAG=true` and the read-only credentials (`GOOGLE_APPLICATION_CREDENTIALS`) in `.env`; without them the documentation mode has no source.
-
-Each cycle updates `last_ingestion_time` in `GET /api/v1/ingestion/status`; `ingestion.log` only receives a `drive_sync` event when something changed or failed.
-
-```bash
-cd ~/odoo-ia-prototype
-source .venv/bin/activate
-
-# One synchronization, with the API stopped (--watch repeats it every 5 minutes)
-python3 -m document_rag.ingestion.google_drive_cli
-```
-
-The API process must be the only one writing the index while it runs. A `google_drive_cli` run in another terminal leaves the running API with a stale index: it keeps returning deleted chunks, which breaks questions, and does not see the new ones. Use it with the API stopped, or restart the API afterwards.
+The documents live in the approved Google Drive folders (subfolders included; PDF, markdown, text and docx files, Google Docs are exported to docx). The scheduled action *MIRO AI: synchronize the Google Drive documents* synchronizes them every 5 minutes: new and changed files are added, and the chunks of files that left the approved folders are removed. It needs `GOOGLE_DRIVE_FOLDER_IDS`, `GOOGLE_DRIVE_APPROVED_FOR_RAG=true` and the read-only credentials (`GOOGLE_APPLICATION_CREDENTIALS`); without them the documentation mode has no source. See [Google Drive Corpus](#google-drive-corpus).
 
 ---
 
 ## Running the Project
 
-### Terminal 1 : Start Odoo 17
-
 ```bash
 cd ~/odoo-17.0
-python3 odoo-bin -c odoo.conf
-```
-
-Odoo is available at **http://localhost:8069** 
-
-### Terminal 2 : Start the FastAPI backend (MIRO AI)
-
-```bash
-cd ~/odoo-ia-prototype
 source .venv/bin/activate
-PYTHONPATH=odoo_addons/miro_ai uvicorn api.main:app --host 0.0.0.0 --port 8000 --reload
+python odoo-bin -c odoo.conf
 ```
 
-The API is available at:
-* **http://localhost:8000** (API root & health check)
-* **http://localhost:8000/docs** (Swagger interactive documentation)
+Odoo is available at **http://localhost:8069**. There is no other service to start.
 
 ### Using the Odoo Interface
 
-Once both services are running:
 1. Open **http://localhost:8069** in your browser.
 2. Click the **MIRO AI** button (purple badge) in the top-right navbar (Systray).
 3. The AI assistant drawer opens, automatically contextualized to the current model and record.
 4. Ask your questions in natural language.
-5. In *From the documents* mode, the paperclip attaches a PDF, DOCX, TXT or MD file (or a PNG, JPG or WEBP image; 5 MB at most, 3 per conversation, first 12 000 characters read; the first 5 pages of a scanned PDF are read by OCR and images are transcribed by the vision model) to the current conversation only: it is not indexed and disappears with the backend session.
+5. In *From the documents* mode, the paperclip attaches a PDF, DOCX, TXT or MD file (or a PNG, JPG or WEBP image; 5 MB at most, 3 per conversation, first 12 000 characters read; the first 5 pages of a scanned PDF are read by OCR and images are transcribed by the vision model) to the current conversation only: it is not indexed and disappears when Odoo restarts.
 
 ---
 
 ## Running Tests
 
-To run tests without risking AVX2 freezes on CPU, use targeted pytest invocations:
+The tests run in the same virtual environment as Odoo:
 
 ```bash
+source ~/odoo-17.0/.venv/bin/activate
 cd ~/odoo-ia-prototype
-source .venv/bin/activate
-
-# Run targeted test suites
-pytest tests/core/test_local_llm_provider.py -v
-pytest tests/erp_data -v
-
-# Run non-integration unit tests safely
-pytest tests/ -m "not integration"
+pip install -r requirements-dev.txt
+pytest tests -m "not integration"
 ```
-
-> [!NOTE]
-> Never run an unconstrained `pytest tests/ -v` on resource-limited machines without AVX2, as full graph traversals take over 30 minutes. Always target specific test modules or use `-m "not integration"`.
 
 ---
 
@@ -217,23 +195,11 @@ pytest tests/ -m "not integration"
 
 ```text
 odoo-ia-prototype/
-├── api/                            # FastAPI backend
-│   ├── main.py                     #   App, CORS, startup hooks
-│   ├── auth.py                     #   JWT authentication
-│   ├── routes/                     #   FastAPI routers
-│   │   ├── ask.py                  #     Question endpoint (async jobs)
-│   │   ├── attachments.py          #     Files attached to a conversation
-│   │   ├── ingestion.py            #     Document ingestion status
-│   │   ├── system.py               #     Health check, system status
-│   ├── ask_jobs.py                 #   Background job management
-│   ├── schemas.py                  #   Pydantic request/response models
-│   ├── language.py                 #   Language detection
-│   └── public_errors.py            #   Error response formatting
 ├── evaluation/                     # Model comparison and benchmarking
 │   ├── settings.py                 #   Settings read by benchmarks and scripts only
 │   └── data/                       #   Question banks (JSON)
 ├── odoo_addons/miro_ai/            # Odoo 17 module
-│   ├── __manifest__.py             #   Module manifest (v17.0.1.0.3)
+│   ├── __manifest__.py             #   Module manifest (v17.0.1.0.4)
 │   ├── requirements.txt            #   Python dependencies of the engine (checked against the manifest by a test)
 │   ├── engine/                     #   AI engine, relative imports only (importable as `engine` outside Odoo)
 │   │   ├── config/                         # Deployment settings and constants
@@ -242,6 +208,7 @@ odoo-ia-prototype/
 │   │   ├── core/
 │   │   │   ├── graph/                      #   Main LangGraph pipeline, routing, verification
 │   │   │   │   ├── graph.py                #     Graph definition and entry point
+│   │   │   │   ├── answer.py               #     One question of one user (memory, attachments, graph)
 │   │   │   │   ├── graph_nodes.py          #     Node implementations
 │   │   │   │   └── verify_node.py          #     Answer verification node
 │   │   │   ├── verification/               #   Claim extraction, checking, sentence analysis
@@ -251,13 +218,13 @@ odoo-ia-prototype/
 │   │   │   │   ├── base_methods.py         #     Known ORM method registry
 │   │   │   │   ├── context.py              #     Verification context
 │   │   │   │   └── sentence_bounds.py      #     Sentence boundary detection
-│   │   │   ├── session/                    #   Session persistence, reasoning traces
+│   │   │   ├── session/                    #   Conversations, background jobs, reasoning traces
 │   │   │   ├── evidence.py                 #   Observation evidence collection
 │   │   │   ├── llm.py                      #   LLM client factory
 │   │   │   ├── schemas.py                  #   Core data schemas
 │   │   │   └── state.py                    #   Graph state definition
 │   │   ├── document_rag/                   # Documentary RAG pipeline
-│   │   │   ├── attachments/                #   Files attached to a conversation (reading, ephemeral store)
+│   │   │   ├── attachments/                #   Files attached to a conversation (upload, reading, ephemeral store)
 │   │   │   ├── ingestion/                  #   Document loading and chunking
 │   │   │   │   ├── pdf_loader.py           #     PDF loading with OCR fallback
 │   │   │   │   ├── document_loader.py      #     Multi-format loader dispatcher
@@ -268,7 +235,7 @@ odoo-ia-prototype/
 │   │   │   │   ├── google_drive.py         #     Drive API client
 │   │   │   │   ├── google_drive_sync.py    #     Full Drive sync logic
 │   │   │   │   ├── google_drive_cli.py     #     CLI for Drive sync
-│   │   │   │   ├── scheduler.py            #     Periodic sync scheduling
+│   │   │   │   ├── google_drive_job.py     #     One pass of the scheduled synchronization
 │   │   │   │   ├── periodic.py             #     Periodic run wrapper
 │   │   │   │   └── logging_utils.py        #     Ingestion logging
 │   │   │   ├── vectorstore/                #   Vector store management
@@ -303,15 +270,16 @@ odoo-ia-prototype/
 │   │           ├── orm_agent_node.py       #     LangGraph ORM agent node
 │   │           ├── orm_agent_helpers.py    #     Agent utilities (plan, synthesis)
 │   │           └── prompts.py              #     ERP system prompts
-│   ├── controllers/                #   HTTP controllers (ask flow, backend client)
-│   ├── models/                     #   Odoo models (log, settings)
+│   ├── controllers/                #   HTTP controllers of the assistant
+│   ├── models/                     #   Odoo models (log, settings, Drive synchronization)
+│   ├── data/                       #   Scheduled action
+│   ├── migrations/                 #   Upgrade scripts
 │   ├── views/                      #   XML views and menus
 │   ├── security/                   #   Access rules (CSV + record rules)
 │   ├── static/src/                 #   Frontend (JS, CSS, XML templates)
 │   └── i18n/                       #   Translations (fr.po)
 ├── scripts/                        # Evaluation and utility scripts
 ├── tests/                          # Unit, integration and evaluation tests
-│   ├── api/                        #   FastAPI routes, auth, jobs
 │   ├── core/                       #   Graph, verification, LLM, sessions
 │   ├── config/                     #   Settings
 │   ├── document_rag/               #   Documentary RAG
@@ -337,15 +305,14 @@ The system mode runs one agent loop over the typed, read-only ORM tools (`fields
 
 ### Settings (`engine/config/settings.py`)
 
-`engine/config/` reads from the environment (`.env` or the shell) only what varies per machine or deployment: secrets, addresses of the LLM server, the Odoo instance and the API, and locations of the Odoo installation (each with a portable default), listed below. Application behavior, model choices, thresholds, limits, and other stable settings are constants in `engine/config/settings.py` or `engine/config/google_drive.py`; paths to external installations may be configured per machine.
+`engine/config/` reads from the environment (`.env` or the shell) only what varies per machine or deployment: secrets, addresses of the LLM server and the Odoo instance, and locations of the Odoo installation (each with a portable default), listed below. Application behavior, model choices, thresholds, limits, and other stable settings are constants in `engine/config/settings.py` or `engine/config/google_drive.py`; paths to external installations may be configured per machine.
 
 | Variable | Required | Default | Description |
 |---|---|---|---|
 | `OLLAMA_HOST` | Yes | none | Ollama server address, used for chat and embeddings; the only value to change to move the inference server |
 | `ODOO_SOURCE_PATH` | No | the installed `odoo` package | Odoo source checkout (set only outside Odoo); the answer verifier reads the native ORM method names from `odoo/models.py` |
-| `ODOO_URL` | No | `http://localhost:8069` | Odoo XML-RPC server URL |
-| `ODOO_DB` | For the health check and scripts | none | Odoo database for calls made outside a user request; a request only uses the database signed into its JWT by the Odoo addon, never this value |
-| `JWT_SECRET` | Yes | none | Signing secret shared with the Odoo addon (at least 32 bytes) |
+| `ODOO_URL` | Benchmarks and manual checks only | `http://localhost:8069` | Address of the instance they target |
+| `ODOO_DB` | Benchmarks and scripts only | none | Database they target; a user request always uses its own database |
 | `ODOO_BENCH_PASSWORD` | Benchmarks and manual checks only | none | Password of the Odoo user the model benchmark and `scripts/manual_check_odoo_assistant.py` sign in as |
 | `CHROMA_PATH` | No | `$XDG_DATA_HOME/miro_ai/chroma_db` (`~/.local/share/miro_ai/chroma_db`) | ChromaDB index folder, outside the repository; rebuilt by the Drive synchronization |
 | `GOOGLE_DRIVE_FOLDER_IDS` | For the Drive corpus | none | Comma-separated IDs of the approved Drive folders; empty: the Drive synchronization does nothing |
@@ -358,65 +325,18 @@ The system mode runs one agent loop over the typed, read-only ORM tools (`fields
 
 | Problem | Cause | Solution |
 |---|---|---|
-| `ConnectionRefusedError` on ask | Configured inference server is not running or reachable | Start the Ollama server or check `OLLAMA_HOST` |
-| `InvalidDimensionException` in ChromaDB | Switched embedding model without re-indexing | Run `rm -rf "${CHROMA_PATH:-$HOME/.local/share/miro_ai/chroma_db}"` then restart the API: the Drive synchronization rebuilds the index |
-| MIRO AI button not visible in Odoo | Module not loaded or browser cache | Run `python3 odoo-bin -c odoo.conf -d odoo-dev -u miro_ai --stop-after-init` and refresh with Ctrl+F5 |
-| A document added to Google Drive is not found by the assistant | The next API synchronization (every 5 minutes) has not run yet, the Drive variables are not set, or the index was written by another process while the API was running | Wait for the next synchronization and check the API log; if `google_drive_cli` was run in another terminal, restart the API |
-| `TypeError: expected string or bytes-like object, got 'NoneType'` while answering | The index was written by another process while the API was running, so the API still returns deleted chunks | Restart the API; run `google_drive_cli` with the API stopped |
+| The assistant is temporarily unavailable | The inference server is not running or reachable | Start it or check `OLLAMA_HOST`; the Odoo log has the cause |
+| The module cannot be installed (missing dependency) | A Python package, `tesseract` or `pdftoppm` is missing | Follow Step 4 |
+| `InvalidDimensionException` in ChromaDB | Switched embedding model without re-indexing | Stop Odoo, run `rm -rf "${CHROMA_PATH:-$HOME/.local/share/miro_ai/chroma_db}"`, restart: the synchronization rebuilds the index |
+| MIRO AI button not visible in Odoo | Module not loaded or browser cache | Run `python odoo-bin -c odoo.conf -d odoo-dev -u miro_ai --stop-after-init` and refresh with Ctrl+F5 |
+| A document added to Google Drive is not found | The next synchronization has not run yet or the Drive variables are not set | Wait, or run the scheduled action manually, and check the Odoo log |
+| Odoo restarts during the first indexing | A cron pass exceeded the time limit | Raise `limit_time_real_cron` (Step 6) |
 
 ---
 
-## Google Drive Corpus -- Operational Details
+## Google Drive Corpus
 
-One approved shared Drive corpus per target RAG collection. No mapping between Google accounts and Odoo users is required: a technical identity reads the folders, and the selected documents must be approved for every reader of that RAG collection.
-
-### Authentication
-
-Enable Google Drive API in your Google Cloud project. Use Application Default Credentials (ADC), preferably a dedicated service account with reader access only to the approved folders. Share those folders with the service account. On AWS, use supported workload identity federation or a credential file provisioned outside the repository (or in the git-ignored `secrets/` folder at the repository root). Never commit credential JSON, index it as a document, or paste keys into chat.
-
-```dotenv
-GOOGLE_DRIVE_FOLDER_IDS=your_folder_id
-GOOGLE_APPLICATION_CREDENTIALS=path_to_external_credentials.json
-GOOGLE_DRIVE_APPROVED_FOR_RAG=true
-```
-
-Folder IDs can be comma-separated. Keep one Drive corpus per collection; use separate storage/collections for distinct audiences or tenants. The request timeout, the size and file-count limits and the sync interval are constants of `engine/config/google_drive.py`.
-
-### Synchronization Behavior
-
-Each cycle uses a full paginated folder inventory, not Drive Changes or a persistent cursor. File revisions avoid unnecessary downloads. Inventory limits or incomplete listings abort before removal. Timeouts, generic 403/quota errors and other ambiguous failures do not imply deletion.
-
-After a complete inventory, Drive chunks for files absent from the selected corpus, unsupported files or files explicitly marked non-downloadable are deactivated before physical deletion. Ingestion of current readable files reuses the original loaders and adds replacement chunks before deleting old ones.
-
-The main retrieval pipeline checks current chunk IDs and the `drive_active` flag before and after contiguous expansion. Stale BM25 entries for removed/deactivated Drive chunks are excluded. The shared BM25 index compares its chunk ids with ChromaDB on each retrieval and rebuilds itself when they differ.
-
-### CLI Exit Codes
-
-| Code | Meaning |
-|------|---------|
-| 0 | Complete or skipped |
-| 1 | Per-file errors or blocked corpus |
-| 2 | Configuration, authentication, inventory or storage failure |
-
-Watch mode emits a result every cycle, retries failures at the configured interval, and stops on interruption.
-
-### Supported Formats
-
-PDF, TXT, Markdown and DOCX reuse existing loaders. Google Docs export as DOCX. Other Google-native types and shortcuts are skipped. Subfolders and shared-drive listing flags are supported. Downloads are bounded and temporary. Redirects are refused to avoid forwarding bearer tokens. Sources retain stable Drive file URLs.
-
-### Tests
-
-```bash
-python -m unittest discover -s tests -p 'test_google_drive*.py' -v
-```
-
-29 offline tests passed. Integration tests with live Drive credentials, production parsers and embeddings still need to be run in the project environment.
-
----
-
-## Google Drive Corpus — Operational Details
-
-This section covers operational details of the Google Drive synchronization. For initial setup and everyday usage, see [Step 9](#step-9--synchronize-the-documents-into-the-vector-store-chromadb).
+For initial setup, see [Step 9](#step-9--synchronize-the-documents-into-the-vector-store-chromadb).
 
 ### Authentication
 
@@ -432,17 +352,20 @@ After a complete inventory, Drive chunks for files absent from the selected corp
 
 If a configured root folder returns 404, the entire Drive corpus of that collection is deactivated and purged. Generic 403 errors pause synchronization without purging. A download error occurring after inventory does not revoke an existing indexed copy.
 
-The retrieval pipeline checks current chunk IDs and the `drive_active` flag for vector/lexical candidates. Stale BM25 entries for removed/deactivated Drive chunks are excluded. The shared lexical (BM25) index compares its chunk IDs with ChromaDB on each retrieval and rebuilds itself when they differ, so another process can update the corpus without restarting the API.
+The retrieval pipeline checks current chunk IDs and the `drive_active` flag for vector/lexical candidates. Stale BM25 entries for removed/deactivated Drive chunks are excluded. The shared lexical (BM25) index compares its chunk IDs with ChromaDB on each retrieval and rebuilds itself when they differ, so lexical search follows the index.
 
 This is periodic shared-corpus reconciliation, not instantaneous revocation or an end-user permission check. Already generated answers and requests in flight are not erased by chunk removal. Do not use a private/dynamically restricted corpus with this shared-reader model.
 
-### Continuous worker
+### Manual synchronization
+
+Odoo must be the only writer of the index while it runs. The command line synchronization is for a stopped instance:
 
 ```bash
-python -m document_rag.ingestion.google_drive_cli --watch
+cd ~/odoo-ia-prototype
+PYTHONPATH=odoo_addons/miro_ai python -m engine.document_rag.ingestion.google_drive_cli
 ```
 
-Run this worker under your deployment supervisor if it must survive logout/restart. A lock in the target Chroma directory excludes another instance. Distributed hosts need a shared locking/storage strategy or one designated writer.
+`--watch` repeats it every 5 minutes. A lock in the Chroma directory excludes a second synchronization.
 
 ### Supported formats
 
@@ -463,11 +386,3 @@ Watch mode emits a result every cycle, retries failures at the configured interv
 - One approved shared Drive corpus per target RAG collection; no mapping between Google accounts and Odoo users is required.
 - Keep one Drive corpus per collection; use separate storage/collections for distinct audiences or tenants. Changing the folder set authorizes reconciliation against the new set, including removal of old out-of-scope chunks.
 - Request timeout, size limits, file-count limits and sync interval are constants of `engine/config/google_drive.py`.
-
-### Tests
-
-```bash
-python -m unittest discover -s tests -p 'test_google_drive*.py' -v
-```
-
-29 offline tests cover synchronization, availability and parsing with fixtures. The full retrieval pipeline, real Chroma metadata updates, inter-process locking, live Drive credentials/downloads, production parsers and embeddings still need integration tests in the project environment.

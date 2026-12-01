@@ -1,10 +1,9 @@
 {
     'name': 'MIRO AI Assistant',
-    'version': '17.0.1.0.3',
+    'version': '17.0.1.0.4',
     'category': 'Productivity/AI',
     'summary': 'Intelligent AI Assistant for Odoo (RAG + ORM)',
     'author': 'RAILALA Mahalahatse',
-    'website': 'https://github.com/katsuki2000/odoo-ia-prototype',
     'license': 'LGPL-3',
     'depends': ['base', 'web'],
     'external_dependencies': {
@@ -18,6 +17,7 @@
     'data': [
         'security/miro_ai_security.xml',
         'security/ir.model.access.csv',
+        'data/miro_ai_cron.xml',
         'views/miro_ai_settings_views.xml',
         'views/miro_ai_menus.xml',
     ],

@@ -6,8 +6,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Odoo Server 17.0\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-01 06:50+0000\n"
-"PO-Revision-Date: 2026-12-01 06:50+0000\n"
+"POT-Creation-Date: 2026-12-01 10:27+0000\n"
+"PO-Revision-Date: 2026-12-01 10:27+0000\n"
 "Last-Translator: \n"
 "Language-Team: \n"
 "MIME-Version: 1.0\n"
@@ -30,13 +30,8 @@ msgid "%s is long: only its beginning is used."
 msgstr ""
 
 #. module: miro_ai
-#: model:ir.model.fields,field_description:miro_ai.field_miro_ai_settings__api_token
-msgid "API secret token (JWT secret)"
-msgstr ""
-
-#. module: miro_ai
-#: model:res.groups,name:miro_ai.group_miro_ai_admin
-msgid "Administrateur MIRO AI"
+#: model:ir.module.category,description:miro_ai.module_category_miro_ai
+msgid "Access management for the MIRO AI assistant"
 msgstr ""
 
 #. module: miro_ai
@@ -44,6 +39,11 @@ msgstr ""
 #: code:addons/miro_ai/static/src/xml/miro_ai_assistant.xml:0
 #, python-format
 msgid "Analysis in progress..."
+msgstr ""
+
+#. module: miro_ai
+#: model_terms:ir.ui.view,arch_db:miro_ai.view_miro_ai_settings_form
+msgid "Answers"
 msgstr ""
 
 #. module: miro_ai
@@ -58,6 +58,11 @@ msgstr ""
 #: code:addons/miro_ai/static/src/xml/miro_ai_assistant.xml:0
 #, python-format
 msgid "Attach a file to this conversation"
+msgstr ""
+
+#. module: miro_ai
+#: model:res.groups,comment:miro_ai.group_miro_ai_admin
+msgid "Can configure the assistant."
 msgstr ""
 
 #. module: miro_ai
@@ -124,11 +129,6 @@ msgstr ""
 
 #. module: miro_ai
 #: model_terms:ir.ui.view,arch_db:miro_ai.view_miro_ai_settings_form
-msgid "Credentials & API connection"
-msgstr ""
-
-#. module: miro_ai
-#: model_terms:ir.ui.view,arch_db:miro_ai.view_miro_ai_settings_form
 msgid "Data retention"
 msgstr ""
 
@@ -167,11 +167,6 @@ msgstr ""
 #. module: miro_ai
 #: model:ir.model.fields,field_description:miro_ai.field_miro_ai_log__answer
 msgid "Generated answer"
-msgstr ""
-
-#. module: miro_ai
-#: model:ir.module.category,description:miro_ai.module_category_miro_ai
-msgid "Gestion des accès à l'assistant MIRO IA"
 msgstr ""
 
 #. module: miro_ai
@@ -233,6 +228,11 @@ msgid "MIRO AI"
 msgstr ""
 
 #. module: miro_ai
+#: model:ir.model,name:miro_ai.model_miro_ai_drive_sync
+msgid "MIRO AI - Google Drive synchronization"
+msgstr ""
+
+#. module: miro_ai
 #: model:ir.model,name:miro_ai.model_miro_ai_log
 msgid "MIRO AI - Request History"
 msgstr ""
@@ -243,9 +243,15 @@ msgid "MIRO AI - Settings and Configuration"
 msgstr ""
 
 #. module: miro_ai
+#: model:res.groups,name:miro_ai.group_miro_ai_admin
+msgid "MIRO AI Administrator"
+msgstr ""
+
+#. module: miro_ai
 #. odoo-javascript
 #: code:addons/miro_ai/static/src/xml/miro_ai_assistant.xml:0
 #: code:addons/miro_ai/static/src/xml/miro_ai_assistant.xml:0
+#: model:ir.module.category,name:miro_ai.module_category_miro_ai
 #, python-format
 msgid "MIRO AI Assistant"
 msgstr ""
@@ -274,18 +280,13 @@ msgid "MIRO AI has a single configuration: edit the existing one."
 msgstr ""
 
 #. module: miro_ai
-#: model:ir.model.fields,field_description:miro_ai.field_miro_ai_settings__api_url
-msgid "MIRO API URL"
+#: model:ir.actions.server,name:miro_ai.cron_miro_ai_drive_sync_ir_actions_server
+msgid "MIRO AI: synchronize the Google Drive documents"
 msgstr ""
 
 #. module: miro_ai
 #: model:ir.ui.menu,name:miro_ai.menu_miro_ai_root
 msgid "MIRO Assistant"
-msgstr ""
-
-#. module: miro_ai
-#: model:ir.module.category,name:miro_ai.module_category_miro_ai
-msgid "MIRO Assistant IA"
 msgstr ""
 
 #. module: miro_ai
@@ -345,16 +346,6 @@ msgid "Number of documentary/code sources cited by the answer."
 msgstr ""
 
 #. module: miro_ai
-#: model:res.groups,comment:miro_ai.group_miro_ai_admin
-msgid "Peut configurer l'API, les compétences et consulter tous les journaux."
-msgstr ""
-
-#. module: miro_ai
-#: model:res.groups,comment:miro_ai.group_miro_ai_user
-msgid "Peut interroger l'assistant MIRO et voir ses historiques."
-msgstr ""
-
-#. module: miro_ai
 #. odoo-python
 #: code:addons/miro_ai/controllers/main.py:0
 #, python-format
@@ -410,11 +401,6 @@ msgid "Response time (ms)"
 msgstr ""
 
 #. module: miro_ai
-#: model:ir.model.fields,help:miro_ai.field_miro_ai_settings__api_url
-msgid "Root address of the MIRO FastAPI server (e.g. http://127.0.0.1:8000)"
-msgstr ""
-
-#. module: miro_ai
 #: model:ir.model.fields,help:miro_ai.field_miro_ai_log__metadata_text
 msgid "Route and confidence of the answer, serialized as JSON."
 msgstr ""
@@ -424,14 +410,6 @@ msgstr ""
 #: code:addons/miro_ai/static/src/xml/miro_ai_assistant.xml:0
 #, python-format
 msgid "Search the internal documents"
-msgstr ""
-
-#. module: miro_ai
-#: model:ir.model.fields,help:miro_ai.field_miro_ai_settings__api_token
-msgid ""
-"Secret shared with the MIRO backend (the server's JWT_SECRET variable): "
-"random, at least 32 bytes, identical on both sides. Read and write "
-"restricted to administrators."
 msgstr ""
 
 #. module: miro_ai
@@ -466,16 +444,6 @@ msgstr ""
 
 #. module: miro_ai
 #. odoo-python
-#: code:addons/miro_ai/models/miro_ai_settings.py:0
-#, python-format
-msgid ""
-"The MIRO AI signing secret is not configured: set a random secret of at "
-"least %s bytes in the MIRO AI settings, identical to the server's "
-"JWT_SECRET."
-msgstr ""
-
-#. module: miro_ai
-#. odoo-python
 #: code:addons/miro_ai/controllers/main.py:0
 #, python-format
 msgid ""
@@ -490,13 +458,6 @@ msgstr ""
 msgid ""
 "The assistant is temporarily unavailable. Please try again in a moment; if "
 "the problem persists, contact the administrator."
-msgstr ""
-
-#. module: miro_ai
-#. odoo-python
-#: code:addons/miro_ai/controllers/main.py:0
-#, python-format
-msgid "The backend returned no answer."
 msgstr ""
 
 #. module: miro_ai
@@ -549,7 +510,7 @@ msgstr ""
 
 #. module: miro_ai
 #: model:ir.model.fields,help:miro_ai.field_miro_ai_log__response_time_ms
-msgid "Time taken to query the FastAPI backend, in milliseconds."
+msgid "Time taken to answer the question, in milliseconds."
 msgstr ""
 
 #. module: miro_ai
@@ -579,20 +540,8 @@ msgid "Unique identifier of the discussion session."
 msgstr ""
 
 #. module: miro_ai
-#. odoo-python
-#: code:addons/miro_ai/controllers/main.py:0
-#, python-format
-msgid "Unknown question."
-msgstr ""
-
-#. module: miro_ai
 #: model:ir.model.fields,field_description:miro_ai.field_miro_ai_log__user_id
 msgid "User"
-msgstr ""
-
-#. module: miro_ai
-#: model:res.groups,name:miro_ai.group_miro_ai_user
-msgid "Utilisateur MIRO AI"
 msgstr ""
 
 #. module: miro_ai

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo noupdate="1">
+    <record id="cron_miro_ai_drive_sync" model="ir.cron">
+        <field name="name">MIRO AI: synchronize the Google Drive documents</field>
+        <field name="model_id" ref="model_miro_ai_drive_sync"/>
+        <field name="state">code</field>
+        <field name="code">model._cron_synchronize()</field>
+        <field name="user_id" ref="base.user_root"/>
+        <field name="interval_number">5</field>
+        <field name="interval_type">minutes</field>
+        <field name="numbercall">-1</field>
+    </record>
+</odoo>

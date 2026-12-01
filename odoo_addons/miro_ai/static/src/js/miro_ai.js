@@ -143,7 +143,7 @@ export class MiroAiSystray extends Component {
         return verifyLinkLabel(msg.verifyLink.label);
     }
 
-    /** Opens in Odoo the list the agent read, under the user's rights; model and domain come from the backend evidence, not the answer text. */
+    /** Opens in Odoo the list the agent read, under the user's rights; model and domain come from the evidence of the answer, not from its text. */
     openVerifyLink(link) {
         this.action.doAction({
             type: "ir.actions.act_window",
@@ -234,7 +234,7 @@ export class MiroAiSystray extends Component {
         }
     }
 
-    /** Stops waiting for the answer; the backend keeps computing, so this is not a kill switch. */
+    /** Stops waiting for the answer; the question keeps being answered, so this is not a kill switch. */
     cancelRequest() {
         this.cancelled = true;
         if (this.pendingRequest && typeof this.pendingRequest.abort === "function") {
