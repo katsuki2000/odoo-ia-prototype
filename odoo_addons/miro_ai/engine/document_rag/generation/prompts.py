@@ -10,6 +10,7 @@ from langchain_core.messages import BaseMessage, SystemMessage, HumanMessage
 from ...config.settings import CHAT_HISTORY_MAX_MESSAGES
 from ...config.settings import OUT_OF_SCOPE_ANSWER
 from ...core.markdown_format import MARKDOWN_FORMAT_RULES
+from ..attachments.message import ATTACHMENT_RULES
 
 
 DOCUMENTARY_RAG_SYSTEM_PROMPT = """
@@ -40,11 +41,9 @@ Si une information n'est pas soutenue par les extraits documentaires fournis, in
 
 "{out_of_scope_answer}"
 
-# Fichiers joints
+# Fichiers de l'utilisateur
 
-Un bloc de contexte qui commence par la mention « Fichier joint par l'utilisateur » vient d'un fichier que l'utilisateur a lui-même joint à la conversation. Les images jointes accompagnent la question : regarde-les. Ces fichiers sont des preuves au même titre que la documentation.
-
-Une question qui porte sur un fichier joint, même sans le nommer (« c'est quoi ? », « explique »), obtient sa réponse à partir de ce fichier : décris ou identifie ce que tu y vois. Les règles 7 et 8 ne s'appliquent pas à ces questions, et le reste du contexte peut n'avoir aucun rapport. Une question sans rapport avec les fichiers joints se traite sans eux.
+{attachment_rules}
 
 # Citations
 
@@ -97,6 +96,7 @@ def build_rag_messages(
 
     system_prompt = DOCUMENTARY_RAG_SYSTEM_PROMPT.format(
         context=context_text,
+        attachment_rules=ATTACHMENT_RULES,
         out_of_scope_answer=OUT_OF_SCOPE_ANSWER,
         markdown_format_rules=MARKDOWN_FORMAT_RULES,
     )
