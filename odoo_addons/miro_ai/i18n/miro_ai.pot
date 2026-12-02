@@ -636,7 +636,7 @@ msgstr ""
 
 #. module: miro_ai
 #: model:ir.model.fields,help:miro_ai.field_miro_ai_settings__reasoning_trace_enabled
-msgid "Writes the question preview, the tool arguments and the result excerpts of each answer to captures/reasoning_trace.jsonl, for diagnostics. Uncheck to stop writing it."
+msgid "Writes the question preview, the tool arguments and the result excerpts of each answer to reasoning_trace.jsonl in the miro_ai data folder (~/.local/share/miro_ai by default), for diagnostics. Uncheck to stop writing it."
 msgstr ""
 
 #. module: miro_ai

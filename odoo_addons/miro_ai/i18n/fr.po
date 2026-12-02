@@ -657,8 +657,8 @@ msgstr "Trace du raisonnement"
 
 #. module: miro_ai
 #: model:ir.model.fields,help:miro_ai.field_miro_ai_settings__reasoning_trace_enabled
-msgid "Writes the question preview, the tool arguments and the result excerpts of each answer to captures/reasoning_trace.jsonl, for diagnostics. Uncheck to stop writing it."
-msgstr "Écrit l'aperçu de la question, les arguments des outils et des extraits des résultats de chaque réponse dans captures/reasoning_trace.jsonl, pour le diagnostic. Décocher pour arrêter l'écriture."
+msgid "Writes the question preview, the tool arguments and the result excerpts of each answer to reasoning_trace.jsonl in the miro_ai data folder (~/.local/share/miro_ai by default), for diagnostics. Uncheck to stop writing it."
+msgstr "Écrit l'aperçu de la question, les arguments des outils et des extraits des résultats de chaque réponse dans reasoning_trace.jsonl du dossier de données miro_ai (~/.local/share/miro_ai par défaut), pour le diagnostic. Décocher pour arrêter l'écriture."
 
 #. module: miro_ai
 #: model:ir.model.fields,field_description:miro_ai.field_miro_ai_settings__drive_credentials_file

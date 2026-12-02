@@ -87,7 +87,7 @@ def test_the_trace_setting_wins_when_it_is_bound(bound, default, expected):
 
 
 def test_the_trace_logger_follows_the_bound_setting(tmp_path, monkeypatch):
-    monkeypatch.setattr("engine.core.session.reasoning_trace_logger.DEFAULT_LOG_PATH", tmp_path / "trace.jsonl")
+    monkeypatch.setattr("engine.core.session.reasoning_trace_logger.REASONING_TRACE_PATH", tmp_path / "trace.jsonl")
     with runtime_config(RuntimeConfig(trace_enabled=False)):
         assert ReasoningTraceLogger().enabled is False
     with runtime_config(RuntimeConfig(trace_enabled=True)):

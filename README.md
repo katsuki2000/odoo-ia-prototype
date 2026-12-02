@@ -164,7 +164,9 @@ The documents live in the approved Google Drive folders (subfolders included; PD
 
 A copied addon no longer finds the `.env` of this repository: what varies per deployment is entered in *MIRO AI > Settings* (inference server address, Drive folder IDs and approval, path of the Google credentials file, reasoning trace).
 
-Keep the Google credentials file outside the repository and the addon. Only root and the Odoo user should read it. To move the ChromaDB index from its default folder, give the Odoo service `CHROMA_PATH`, for instance with systemd:
+Keep the Google credentials file outside the repository and the addon. Only root and the Odoo user should read it.
+
+The addon never writes inside its own folder. The ChromaDB index, the ingestion log and the reasoning trace go to `$XDG_DATA_HOME/miro_ai` (`~/.local/share/miro_ai`), which the Odoo user must be able to write. To move the ChromaDB index, give the Odoo service `CHROMA_PATH`, for instance with systemd:
 
 ```ini
 # in the [Service] section of the Odoo unit

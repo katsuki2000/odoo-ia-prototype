@@ -7,14 +7,12 @@ from __future__ import annotations
 from datetime import datetime, timezone
 import json
 import logging
-from pathlib import Path
 import time
 from typing import Any
 
-logger = logging.getLogger(__name__)
+from ...config.settings import INGESTION_LOG_PATH
 
-LOGS_DIR = Path(__file__).resolve().parent / "logs"
-INGESTION_LOG = LOGS_DIR / "ingestion.log"
+logger = logging.getLogger(__name__)
 
 
 def now_iso() -> str:
@@ -30,7 +28,7 @@ def write_ingestion_event(
     status: str = "success",
     errors: dict[str, str] | list[str] | None = None,
 ) -> dict[str, Any]:
-    """Append a structured JSON ingestion event to logs/ingestion.log."""
+    """Append a structured JSON ingestion event to the ingestion log of the data folder."""
     result = result or {}
     failed_files = result.get("failed_files", {})
     event_errors = errors if errors is not None else failed_files
@@ -49,8 +47,8 @@ def write_ingestion_event(
     }
 
     try:
-        LOGS_DIR.mkdir(parents=True, exist_ok=True)
-        with open(INGESTION_LOG, "a", encoding="utf-8") as log_file:
+        INGESTION_LOG_PATH.parent.mkdir(parents=True, exist_ok=True)
+        with open(INGESTION_LOG_PATH, "a", encoding="utf-8") as log_file:
             log_file.write(json.dumps(event, ensure_ascii=False) + "\n")
     except (OSError, TypeError, ValueError) as exc:
         logger.error("Failed writing ingestion event log: %s", type(exc).__name__)

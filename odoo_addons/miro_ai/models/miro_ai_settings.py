@@ -54,7 +54,8 @@ class MiroAiSettings(models.Model):
         string='Reasoning trace',
         default=True,
         help='Writes the question preview, the tool arguments and the result excerpts of each answer to '
-             'captures/reasoning_trace.jsonl, for diagnostics. Uncheck to stop writing it.'
+             'reasoning_trace.jsonl in the miro_ai data folder (~/.local/share/miro_ai by default), for diagnostics. '
+             'Uncheck to stop writing it.'
     )
 
     drive_folder_ids = fields.Char(

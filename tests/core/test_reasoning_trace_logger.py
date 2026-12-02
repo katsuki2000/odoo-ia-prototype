@@ -9,7 +9,7 @@ from engine.core.session.reasoning_trace_logger import ReasoningTraceLogger, fin
 @pytest.fixture
 def default_path(tmp_path, monkeypatch):
     path = tmp_path / "captures" / "reasoning_trace.jsonl"
-    monkeypatch.setattr(module, "DEFAULT_LOG_PATH", path)
+    monkeypatch.setattr(module, "REASONING_TRACE_PATH", path)
     return path
 
 

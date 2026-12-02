@@ -39,10 +39,16 @@ EMBEDDING_API_KEY = 'ollama'
 EMBEDDING_TIMEOUT = 30.0
 
 # ---------------------------------------------------------------------------
+# Data folder: what the addon writes, outside its own folder
+# ---------------------------------------------------------------------------
+DATA_DIR = Path(os.getenv('XDG_DATA_HOME') or Path.home() / '.local' / 'share') / 'miro_ai'
+REASONING_TRACE_PATH = DATA_DIR / 'reasoning_trace.jsonl'
+INGESTION_LOG_PATH = DATA_DIR / 'ingestion.log'
+
+# ---------------------------------------------------------------------------
 # RAG / document retrieval
 # ---------------------------------------------------------------------------
-_DATA_HOME = Path(os.getenv('XDG_DATA_HOME') or Path.home() / '.local' / 'share')
-CHROMA_PATH = str(Path(os.getenv('CHROMA_PATH') or _DATA_HOME / 'miro_ai' / 'chroma_db').expanduser())
+CHROMA_PATH = str(Path(os.getenv('CHROMA_PATH') or DATA_DIR / 'chroma_db').expanduser())
 DOCS_COLLECTION_NAME = 'odoo_docs'
 RAG_CHUNK_SIZE = 512
 RAG_CHUNK_OVERLAP = 50
