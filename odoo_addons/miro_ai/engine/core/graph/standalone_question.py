@@ -9,10 +9,10 @@ from ..llm import get_chat_llm, invoke_llm
 
 logger = logging.getLogger(__name__)
 
-STANDALONE_QUESTION_PROMPT = """Reformule la dernière question de l'utilisateur en une question autonome, compréhensible sans l'historique de la conversation.
-Remplace les pronoms et les références implicites (il, elle, ce document, cette valeur) par les éléments précis de l'historique : numéros de documents, noms, montants.
-Conserve la langue de la question. N'ajoute aucune information absente de l'historique. Si la question est déjà autonome, recopie-la telle quelle.
-Réponds uniquement par la question reformulée."""
+STANDALONE_QUESTION_PROMPT = """Rewrite the last question of the user as a self-contained question, understandable without the conversation history.
+Replace the pronouns and the implicit references (it, she, this document, this value) with the precise elements of the history: document numbers, names, amounts.
+Keep the language of the question. Add no information absent from the history. If the question is already self-contained, copy it as it is.
+Answer only with the rewritten question."""
 
 
 def standalone_question(question: str, chat_history: list[BaseMessage]) -> str:

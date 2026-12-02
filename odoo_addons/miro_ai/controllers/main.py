@@ -9,7 +9,7 @@ from ..engine.core.graph.graph import SOURCE_MODES
 from ..engine.document_rag.attachments.attach import AttachmentTooLarge, InvalidAttachment, read_upload
 from ..engine.document_rag.attachments.reader import UnreadableAttachment, UnsupportedAttachment
 from ..engine.document_rag.attachments.store import AttachmentLimitReached
-from .verify_link import stored_verify_link
+from ..engine.erp_data.tools.verify_link import stored_verify_link
 
 
 def _attachment_error_message(error):

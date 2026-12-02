@@ -13,7 +13,7 @@ CONFIGURED = GoogleDriveSettings(folder_ids=("folder",), approved_for_rag=True)
 
 def _run(synchronizer, settings=CONFIGURED):
     with (
-        patch(f"{JOB}.ChromaManager"),
+        patch(f"{JOB}.current_store"),
         patch(f"{JOB}.configured_synchronizer", return_value=synchronizer) as build,
         patch(f"{JOB}.write_ingestion_event") as write,
     ):

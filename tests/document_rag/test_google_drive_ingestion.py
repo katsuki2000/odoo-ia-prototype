@@ -11,33 +11,8 @@ from urllib.parse import parse_qs, urlsplit
 from engine.document_rag.ingestion import google_drive as drive
 from engine.document_rag.ingestion.google_drive_sync import refresh_documents, synchronize_google_drive
 
+from .fake_store import FakeStore
 
-
-class FakeCollection:
-    def __init__(self):
-        self.rows = {}
-
-    def get(self, where, include):
-        source = where['source']['$eq']
-        selected = [(key, row) for key, row in self.rows.items() if row[1]['source'] == source]
-        return {'ids': [key for key, _row in selected], 'metadatas': [row[1] for _key, row in selected]}
-
-
-class FakeManager:
-    def __init__(self):
-        self.collection = FakeCollection()
-        self.fail_writes = False
-
-    def add_chunks(self, texts, metadatas, ids):
-        if self.fail_writes:
-            raise RuntimeError('write failed')
-        self.collection.rows.update({key: (text, dict(metadata)) for key, text, metadata in zip(ids, texts, metadatas)})
-        return ids
-
-    def delete_by_ids(self, ids):
-        for key in ids:
-            self.collection.rows.pop(key, None)
-        return len(ids)
 
 
 class FakeClient:
@@ -61,14 +36,14 @@ def loader(path, chunk_size, chunk_overlap, scan_root):
 class GoogleDriveTests(unittest.TestCase):
     def setUp(self):
         self.client = FakeClient()
-        self.manager = FakeManager()
+        self.store = FakeStore()
 
     def ingest(self):
-        return refresh_documents(self.client, [self.client.record], self.manager, loader=loader)
+        return refresh_documents(self.client, [self.client.record], self.store, loader=loader)
 
     def test_source_is_drive_url_not_temporary_file(self):
         result = self.ingest()
-        metadata = next(iter(self.manager.collection.rows.values()))[1]
+        metadata = next(iter(self.store.rows.values()))['metadata']
         self.assertEqual(metadata['source'], 'https://' + 'drive.google.com/file/d/file_a/view')
         self.assertEqual(metadata['drive_file_id'], 'file_a')
         self.assertEqual(len(result['added']), 1)
@@ -77,7 +52,7 @@ class GoogleDriveTests(unittest.TestCase):
         self.ingest()
         result = self.ingest()
         self.assertEqual(self.client.downloads, 1)
-        self.assertEqual(len(self.manager.collection.rows), 1)
+        self.assertEqual(len(self.store.rows), 1)
         self.assertEqual(len(result['skipped']), 1)
 
     def test_changed_revision_replaces_only_after_successful_write(self):
@@ -85,31 +60,31 @@ class GoogleDriveTests(unittest.TestCase):
         self.client.record['version'] = '2'
         self.client.content = 'Updated'
         result = self.ingest()
-        self.assertEqual(len(self.manager.collection.rows), 1)
+        self.assertEqual(len(self.store.rows), 1)
         self.assertEqual(result['chunks_deleted'], 1)
         self.assertEqual(len(result['updated']), 1)
 
     def test_write_failure_keeps_previous_chunks(self):
         self.ingest()
-        original = dict(self.manager.collection.rows)
+        original = dict(self.store.rows)
         self.client.record['version'] = '2'
-        self.manager.fail_writes = True
+        self.store.fail_writes = True
         result = self.ingest()
-        self.assertEqual(self.manager.collection.rows, original)
+        self.assertEqual(self.store.rows, original)
         self.assertEqual(len(result['failed']), 1)
 
     def test_parser_failure_keeps_previous_chunks(self):
         self.ingest()
-        original = dict(self.manager.collection.rows)
+        original = dict(self.store.rows)
         self.client.record['version'] = '2'
-        result = refresh_documents(self.client, [self.client.record], self.manager, loader=lambda *args: ([], []))
-        self.assertEqual(self.manager.collection.rows, original)
+        result = refresh_documents(self.client, [self.client.record], self.store, loader=lambda *args: ([], []))
+        self.assertEqual(self.store.rows, original)
         self.assertTrue(result['failed'])
 
     def test_new_chunk_settings_refresh_metadata(self):
         self.ingest()
-        refresh_documents(self.client, [self.client.record], self.manager, loader=loader, chunk_size=256)
-        result = refresh_documents(self.client, [self.client.record], self.manager, loader=loader, chunk_size=256)
+        refresh_documents(self.client, [self.client.record], self.store, loader=loader, chunk_size=256)
+        result = refresh_documents(self.client, [self.client.record], self.store, loader=loader, chunk_size=256)
         self.assertEqual(self.client.downloads, 2)
         self.assertEqual(len(result['skipped']), 1)
 
@@ -123,7 +98,7 @@ class GoogleDriveTests(unittest.TestCase):
             with self.subTest(value=value), self.assertRaises(ValueError):
                 drive.validate_drive_id(value)
         with self.assertRaises(ValueError):
-            synchronize_google_drive(self.client, [], self.manager, loader=loader)
+            synchronize_google_drive(self.client, [], self.store, loader=loader)
 
     def test_download_is_bounded_and_uses_media_endpoint(self):
         requests = []
@@ -182,7 +157,7 @@ class GoogleDriveTests(unittest.TestCase):
         self.ingest()
         self.client.list_documents = lambda *args, **kwargs: []
         self.ingest()
-        self.assertEqual(len(self.manager.collection.rows), 1)
+        self.assertEqual(len(self.store.rows), 1)
 
 
 if __name__ == '__main__':

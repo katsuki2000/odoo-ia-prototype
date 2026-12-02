@@ -12,15 +12,13 @@ def _chunk(source, index, score=None, total=4):
     return chunk
 
 
-def _chroma(**chunks_by_source):
-    """Collection stub answering collection.get(where={'source': ...}) like Chroma does."""
-    def get(where):
-        chunks = chunks_by_source.get(where["source"])
-        if chunks is None:
-            raise RuntimeError("collection unreadable")
-        return {"ids": [c["id"] for c in chunks], "documents": [c["document"] for c in chunks],
-                "metadatas": [c["metadata"] for c in chunks]}
-    return SimpleNamespace(collection=SimpleNamespace(get=get))
+def _store(**chunks_by_source):
+    """Store stub answering by_source; a source it does not know is unreadable."""
+    def by_source(source):
+        if source not in chunks_by_source:
+            raise RuntimeError("store unreadable")
+        return chunks_by_source[source]
+    return SimpleNamespace(by_source=by_source)
 
 
 def _indexes(results):
@@ -30,58 +28,58 @@ def _indexes(results):
 def test_a_document_with_enough_chunks_in_the_results_is_returned_whole_in_document_order():
     manual = [_chunk("manual", index) for index in range(5)]
     results = [_chunk("manual", 3, 1.0), _chunk("manual", 0, 0.8), _chunk("manual", 1, 0.7)]
-    expanded = expand_dominant_documents(results, _chroma(manual=manual), min_chunks=3, max_chunks=20)
+    expanded = expand_dominant_documents(results, _store(manual=manual), min_chunks=3, max_chunks=20)
     assert _indexes(expanded) == [("manual", 0), ("manual", 1), ("manual", 2), ("manual", 3), ("manual", 4)]
 
 
 def test_the_chunks_of_minority_documents_are_dropped_when_a_document_dominates():
     manual = [_chunk("manual", index) for index in range(5)]
     results = [_chunk("manual", 3, 1.0), _chunk("faq", 0, 0.9), _chunk("manual", 0, 0.8), _chunk("manual", 1, 0.7)]
-    expanded = expand_dominant_documents(results, _chroma(manual=manual, faq=[_chunk("faq", 0)]), min_chunks=3, max_chunks=20)
+    expanded = expand_dominant_documents(results, _store(manual=manual, faq=[_chunk("faq", 0)]), min_chunks=3, max_chunks=20)
     assert {source for source, _ in _indexes(expanded)} == {"manual"}
 
 
 def test_a_document_ranked_above_a_dominant_document_is_kept():
     manual = [_chunk("manual", index) for index in range(5)]
     results = [_chunk("policy", 1, 1.0), _chunk("policy", 0, 0.9), _chunk("manual", 3, 0.8), _chunk("manual", 0, 0.7), _chunk("manual", 1, 0.6)]
-    expanded = expand_dominant_documents(results, _chroma(manual=manual), min_chunks=3, max_chunks=20)
+    expanded = expand_dominant_documents(results, _store(manual=manual), min_chunks=3, max_chunks=20)
     assert _indexes(expanded)[:2] == [("policy", 1), ("policy", 0)]
     assert {source for source, _ in _indexes(expanded)} == {"policy", "manual"}
 
 
 def test_two_dominant_documents_are_both_kept():
     results = [_chunk("manual", 0, 1.0), _chunk("guide", 0, 0.9), _chunk("manual", 1, 0.8), _chunk("guide", 1, 0.7), _chunk("manual", 2, 0.6), _chunk("guide", 2, 0.5)]
-    chroma = _chroma(manual=[_chunk("manual", index) for index in range(3)], guide=[_chunk("guide", index) for index in range(3)])
-    expanded = expand_dominant_documents(results, chroma, min_chunks=3, max_chunks=20)
+    store = _store(manual=[_chunk("manual", index) for index in range(3)], guide=[_chunk("guide", index) for index in range(3)])
+    expanded = expand_dominant_documents(results, store, min_chunks=3, max_chunks=20)
     assert {source for source, _ in _indexes(expanded)} == {"manual", "guide"}
 
 
 def test_the_chunks_that_were_retrieved_keep_their_scores():
     manual = [_chunk("manual", index) for index in range(4)]
     results = [_chunk("manual", 2, 0.5), _chunk("manual", 0, 0.9), _chunk("manual", 1, 0.7)]
-    expanded = expand_dominant_documents(results, _chroma(manual=manual), min_chunks=3, max_chunks=20)
+    expanded = expand_dominant_documents(results, _store(manual=manual), min_chunks=3, max_chunks=20)
     assert [item.get("rrf_score") for item in expanded] == [0.9, 0.7, 0.5, None]
 
 
 def test_a_document_below_the_threshold_is_left_as_is():
     results = [_chunk("manual", 3, 1.0), _chunk("manual", 0, 0.8)]
-    expanded = expand_dominant_documents(results, _chroma(manual=[_chunk("manual", index) for index in range(5)]), min_chunks=3, max_chunks=20)
+    expanded = expand_dominant_documents(results, _store(manual=[_chunk("manual", index) for index in range(5)]), min_chunks=3, max_chunks=20)
     assert _indexes(expanded) == [("manual", 3), ("manual", 0)]
 
 
 def test_a_document_larger_than_the_limit_is_left_as_is():
     results = [_chunk("book", 5, 1.0), _chunk("book", 9, 0.9), _chunk("book", 40, 0.8)]
-    expanded = expand_dominant_documents(results, _chroma(book=[_chunk("book", index, total=50) for index in range(50)]), min_chunks=3, max_chunks=20)
+    expanded = expand_dominant_documents(results, _store(book=[_chunk("book", index, total=50) for index in range(50)]), min_chunks=3, max_chunks=20)
     assert _indexes(expanded) == [("book", 5), ("book", 9), ("book", 40)]
 
 
 def test_an_unreadable_document_is_left_as_is():
     results = [_chunk("manual", 3, 1.0), _chunk("manual", 0, 0.8), _chunk("manual", 1, 0.7)]
-    expanded = expand_dominant_documents(results, _chroma(), min_chunks=3, max_chunks=20)
+    expanded = expand_dominant_documents(results, _store(), min_chunks=3, max_chunks=20)
     assert _indexes(expanded) == [("manual", 3), ("manual", 0), ("manual", 1)]
 
 
-def test_without_a_collection_the_results_are_returned_unchanged():
+def test_without_a_store_the_results_are_returned_unchanged():
     results = [_chunk("manual", 3, 1.0)]
     assert expand_dominant_documents(results, None) == results
 
@@ -94,7 +92,7 @@ def _part(index, kind="table", section="Debouches", source="guide", total=10):
 
 def _expand(retrieved_indexes, parts):
     results = [parts[index] for index in retrieved_indexes]
-    return [item["metadata"]["chunk_index"] for item in expand_contiguous_chunks(results, _chroma(guide=parts))]
+    return [item["metadata"]["chunk_index"] for item in expand_contiguous_chunks(results, _store(guide=parts))]
 
 
 def test_a_table_found_by_one_chunk_is_returned_whole():
@@ -130,12 +128,12 @@ def test_a_table_is_followed_for_at_most_the_expansion_limit_in_each_direction()
 
 def test_only_the_added_chunks_are_marked_as_expansions():
     parts = [_part(index) for index in range(3)]
-    expanded = expand_contiguous_chunks([parts[1]], _chroma(guide=parts))
+    expanded = expand_contiguous_chunks([parts[1]], _store(guide=parts))
     assert [item.get("is_contiguous_expansion", False) for item in expanded] == [True, False, True]
 
 
 def test_chunks_of_other_sources_are_left_in_place():
     parts = [_part(index) for index in range(3)]
     other = _part(0, kind="prose", source="faq")
-    expanded = expand_contiguous_chunks([other, parts[1]], _chroma(guide=parts, faq=[other]))
+    expanded = expand_contiguous_chunks([other, parts[1]], _store(guide=parts, faq=[other]))
     assert _indexes(expanded) == [("faq", 0), ("guide", 0), ("guide", 1), ("guide", 2)]

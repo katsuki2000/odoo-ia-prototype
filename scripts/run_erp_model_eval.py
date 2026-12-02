@@ -8,10 +8,10 @@ import queue
 import sys
 import time
 import xmlrpc.client
-from pathlib import Path
 
-project_root = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(project_root))
+import project_env
+
+PROJECT_ROOT = project_env.setup()
 
 from engine.config import settings
 from evaluation import run_store, settings as eval_settings
@@ -33,8 +33,8 @@ from evaluation.odoo_auth import authenticate_odoo
 from evaluation.preflight import BackendUnavailable, probe_llm
 from engine.erp_data.connector.odoo_connector import OdooConnectorError
 
-QUESTIONS_PATH = project_root / "evaluation" / "data" / "erp_eval_questions.json"
-RESULTS_PATH = project_root / "captures" / "erp_model_eval.jsonl"
+QUESTIONS_PATH = PROJECT_ROOT / "evaluation" / "data" / "erp_eval_questions.json"
+RESULTS_PATH = PROJECT_ROOT / "captures" / "erp_model_eval.jsonl"
 QUESTION_TIMEOUT_SECONDS = eval_settings.ERP_MODEL_EVAL_TIMEOUT_SECONDS
 ODOO_ERRORS = (BackendUnavailable, OSError, xmlrpc.client.Error, OdooConnectorError)
 

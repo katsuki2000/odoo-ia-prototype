@@ -5,7 +5,7 @@ import logging
 from ...config.google_drive import GoogleDriveSettings
 from .google_drive_sync import configured_synchronizer
 from .logging_utils import write_ingestion_event
-from ..vectorstore.chroma_manager import ChromaManager
+from ..vectorstore.chunk_store import current_store
 
 logger = logging.getLogger(__name__)
 
@@ -22,14 +22,13 @@ def failure_report(error):
     return report
 
 
-def synchronize_drive(settings: GoogleDriveSettings) -> dict | None:
-    """Synchronize the approved Drive folders into the index; None when no corpus is approved."""
+def synchronize_drive(settings: GoogleDriveSettings, checkpoint=None) -> dict | None:
+    """Synchronize the approved Drive folders into the passage store; None when no corpus is approved."""
     if not settings.folder_ids or not settings.approved_for_rag:
         logger.debug("Drive synchronization off: set the folders and their approval in the MIRO AI settings.")
         return None
-    manager = ChromaManager()
     try:
-        result = configured_synchronizer(settings, manager)()
+        result = configured_synchronizer(settings, current_store(), checkpoint)()
     except Exception as error:
         result = failure_report(error)
     complete = result.get("status") == "complete"

@@ -1,44 +1,21 @@
-"""
-Tests for the hybrid search module (vectorstore/search.py).
+"""Hybrid document retrieval: terms, rank fusion and the retrieve() pipeline over a store stub."""
 
-Covers:
-- BM25 tokenization and indexing
-- Vector search
-- BM25 search
-- Reciprocal Rank Fusion (RRF)
-- Cross-encoder re-ranking
-- Full retrieve() pipeline
-"""
-
-import os
-import sys
-import tempfile
 import unittest
-from unittest.mock import Mock, patch
 
 import pytest
 
-project_root = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
-sys.path.insert(0, project_root)
-sys.path.insert(0, os.path.join(project_root, "document_rag"))
+from engine.document_rag.retrieval.lexical import tokenize
+from engine.document_rag.retrieval.search import hybrid_search, retrieve_passages
+from engine.document_rag.retrieval.search_ranking import reciprocal_rank_fusion, select_top
 
-from engine.document_rag.retrieval.search import (
-    BM25Index,
-    _tokenize,
-    hybrid_search,
-    reciprocal_rank_fusion,
-    retrieve,
-    vector_search,
-)
-from engine.document_rag.retrieval.search_ranking import select_top
-from engine.document_rag.vectorstore.chroma_manager import ChromaManager
+from .fake_store import FakeStore, chunk
 
 
 class TestTokenizer(unittest.TestCase):
-    """Test the BM25 tokenizer."""
+    """Test the terms of the full-text search."""
 
     def test_basic_tokenization(self):
-        tokens = _tokenize("Comment créer une facture dans Odoo ?")
+        tokens = tokenize("Comment créer une facture dans Odoo ?")
         # "comment", "creer", "facture", "odoo" — stops removed
         self.assertIn("comment", tokens)
         self.assertIn("facture", tokens)
@@ -48,24 +25,24 @@ class TestTokenizer(unittest.TestCase):
         self.assertNotIn("dans", tokens)
 
     def test_accented_words_are_not_split(self):
-        self.assertEqual(_tokenize("Contrôle des écritures défensif"), ["controle", "ecritures", "defensif"])
+        self.assertEqual(tokenize("Contrôle des écritures défensif"), ["controle", "ecritures", "defensif"])
 
     def test_code_tokens_preserved(self):
-        tokens = _tokenize("def _compute_total(self): account_move_line")
+        tokens = tokenize("def _compute_total(self): account_move_line")
         self.assertIn("_compute_total", tokens)
         self.assertIn("account_move_line", tokens)
         self.assertIn("def", tokens)
 
     def test_empty_input(self):
-        self.assertEqual(_tokenize(""), [])
-        self.assertEqual(_tokenize("   "), [])
+        self.assertEqual(tokenize(""), [])
+        self.assertEqual(tokenize("   "), [])
 
     def test_stop_words_filtered(self):
-        tokens = _tokenize("le la les un une des du de")
+        tokens = tokenize("le la les un une des du de")
         self.assertEqual(tokens, [])
 
     def test_short_tokens_filtered(self):
-        tokens = _tokenize("a b c test ok")
+        tokens = tokenize("a b c test ok")
         # "a", "b", "c" filtered (len <= 1), "ok" kept
         self.assertNotIn("a", tokens)
         self.assertIn("ok", tokens)
@@ -85,9 +62,9 @@ class TestRRF(unittest.TestCase):
 
     def test_basic_fusion(self):
         vec = [self._make_result("a"), self._make_result("b")]
-        bm25 = [self._make_result("b"), self._make_result("c")]
+        lexical = [self._make_result("b"), self._make_result("c")]
 
-        fused = reciprocal_rank_fusion(vec, bm25, relevance_threshold=0.0)
+        fused = reciprocal_rank_fusion(vec, lexical, relevance_threshold=0.0)
 
         # "b" appears in both → highest score
         ids = [r["id"] for r in fused]
@@ -106,35 +83,35 @@ class TestRRF(unittest.TestCase):
 
     def test_threshold_filtering(self):
         vec = [self._make_result("a")]
-        bm25 = [self._make_result("b")]
+        lexical = [self._make_result("b")]
 
         # With a high threshold, results with low RRF scores get filtered
-        fused_low = reciprocal_rank_fusion(vec, bm25, relevance_threshold=0.0)
-        fused_high = reciprocal_rank_fusion(vec, bm25, relevance_threshold=0.99)
+        fused_low = reciprocal_rank_fusion(vec, lexical, relevance_threshold=0.0)
+        fused_high = reciprocal_rank_fusion(vec, lexical, relevance_threshold=0.99)
 
         self.assertGreaterEqual(len(fused_low), len(fused_high))
 
     def test_weights_affect_ranking(self):
         vec = [self._make_result("a"), self._make_result("b")]
-        bm25 = [self._make_result("b"), self._make_result("a")]
+        lexical = [self._make_result("b"), self._make_result("a")]
 
         # Heavy vector weight → "a" should rank higher (rank 1 in vector)
         fused_vec_heavy = reciprocal_rank_fusion(
-            vec, bm25, vector_weight=0.9, bm25_weight=0.1, relevance_threshold=0.0
+            vec, lexical, vector_weight=0.9, lexical_weight=0.1, relevance_threshold=0.0
         )
-        # Heavy BM25 weight → "b" should rank higher (rank 1 in BM25)
-        fused_bm25_heavy = reciprocal_rank_fusion(
-            vec, bm25, vector_weight=0.1, bm25_weight=0.9, relevance_threshold=0.0
+        # Heavy full-text weight → "b" should rank higher (rank 1 in full-text)
+        fused_lexical_heavy = reciprocal_rank_fusion(
+            vec, lexical, vector_weight=0.1, lexical_weight=0.9, relevance_threshold=0.0
         )
 
         self.assertEqual(fused_vec_heavy[0]["id"], "a")
-        self.assertEqual(fused_bm25_heavy[0]["id"], "b")
+        self.assertEqual(fused_lexical_heavy[0]["id"], "b")
 
     def test_rrf_scores_normalized(self):
         vec = [self._make_result("a"), self._make_result("b")]
-        bm25 = [self._make_result("c")]
+        lexical = [self._make_result("c")]
 
-        fused = reciprocal_rank_fusion(vec, bm25, relevance_threshold=0.0)
+        fused = reciprocal_rank_fusion(vec, lexical, relevance_threshold=0.0)
 
         # Max score should be 1.0 (normalized)
         self.assertAlmostEqual(fused[0]["rrf_score"], 1.0)
@@ -143,17 +120,17 @@ class TestRRF(unittest.TestCase):
             self.assertGreaterEqual(r["rrf_score"], 0.0)
             self.assertLessEqual(r["rrf_score"], 1.0)
 
-    def test_rrf_records_the_bm25_rank(self):
+    def test_rrf_records_the_lexical_rank(self):
         vec = [self._make_result("a")]
-        bm25 = [self._make_result("c"), self._make_result("a")]
+        lexical = [self._make_result("c"), self._make_result("a")]
 
-        ranks = {r["id"]: r["bm25_rank"] for r in reciprocal_rank_fusion(vec, bm25, relevance_threshold=0.0)}
+        ranks = {r["id"]: r["lexical_rank"] for r in reciprocal_rank_fusion(vec, lexical, relevance_threshold=0.0)}
 
         self.assertEqual(ranks, {"a": 2, "c": 1})
 
     def test_select_top_keeps_the_best_lexical_hits(self):
-        fused = [{"id": f"v{i}", "bm25_rank": None} for i in range(10)]
-        fused += [{"id": "rare_term", "bm25_rank": 1}, {"id": "third", "bm25_rank": 3}]
+        fused = [{"id": f"v{i}", "lexical_rank": None} for i in range(10)]
+        fused += [{"id": "rare_term", "lexical_rank": 1}, {"id": "third", "lexical_rank": 3}]
 
         ids = [r["id"] for r in select_top(fused, 10, lexical_slots=2)]
 
@@ -163,265 +140,43 @@ class TestRRF(unittest.TestCase):
         self.assertNotIn("third", ids)
 
     def test_select_top_is_the_plain_cut_without_lexical_hits(self):
-        fused = [{"id": f"v{i}", "bm25_rank": None} for i in range(12)]
+        fused = [{"id": f"v{i}", "lexical_rank": None} for i in range(12)]
 
         self.assertEqual(select_top(fused, 10, lexical_slots=2), fused[:10])
 
 
-@pytest.mark.embedding_server
-class TestBM25Index(unittest.TestCase):
-    """Test BM25 index building and searching."""
+def test_both_searches_are_fused_and_the_best_of_both_comes_first():
+    store = FakeStore(vector=[chunk("a", score=0.9, source="a"), chunk("b", score=0.8, source="b")],
+                      lexical=[chunk("b", score=0.5, source="b"), chunk("c", score=0.4, source="c")])
 
-    def setUp(self):
-        """Create a temporary ChromaDB with sample data."""
-        self.temp_dir = tempfile.mkdtemp()
-        self.chroma = ChromaManager(
-            db_path=self.temp_dir,
-            collection_name="test_bm25",
-        )
+    ids = [item["id"] for item in hybrid_search(store, "question", top_k=10, relevance_threshold=0.0)]
 
-        # Add sample documents
-        self.sample_texts = [
-            "Comment créer une facture dans le module de comptabilité Odoo",
-            "La gestion des stocks dans Odoo 17 utilise le module stock",
-            "class AccountMove(models.Model): _name = 'account.move'",
-            "def _compute_total(self): calcul du montant total de la commande",
-            "Les ventes sont gérées par le module sale dans Odoo",
-        ]
-        self.sample_metadatas = [
-            {"source": "doc1.pdf", "type": "doc_pdf", "module": "account"},
-            {"source": "doc2.pdf", "type": "doc_pdf", "module": "stock"},
-            {"source": "account_move.py", "type": "code_python", "module": "account"},
-            {"source": "sale_order.py", "type": "code_python", "module": "sale"},
-            {"source": "doc3.pdf", "type": "doc_pdf", "module": "sale"},
-        ]
-
-        self.chroma.add_chunks(self.sample_texts, self.sample_metadatas)
-
-    def test_build_from_chroma(self):
-        idx = BM25Index()
-        count = idx.build_from_chroma(self.chroma)
-        self.assertEqual(count, 5)
-        self.assertTrue(idx.is_built)
-        self.assertEqual(idx.size, 5)
-
-    def test_search_returns_relevant(self):
-        idx = BM25Index()
-        idx.build_from_chroma(self.chroma)
-
-        results = idx.search("facture comptabilité", top_k=3)
-        self.assertTrue(len(results) > 0)
-        # First result should be the invoice/accounting doc
-        self.assertIn("facture", results[0]["document"].lower())
-
-    def test_search_code(self):
-        idx = BM25Index()
-        idx.build_from_chroma(self.chroma)
-
-        results = idx.search("AccountMove account.move", top_k=3)
-        self.assertTrue(len(results) > 0)
-        self.assertIn("AccountMove", results[0]["document"])
-
-    def test_empty_query(self):
-        idx = BM25Index()
-        idx.build_from_chroma(self.chroma)
-
-        results = idx.search("", top_k=3)
-        self.assertEqual(results, [])
-
-    def test_not_built_returns_empty(self):
-        idx = BM25Index()
-        results = idx.search("test", top_k=3)
-        self.assertEqual(results, [])
+    assert ids[0] == "b" and set(ids) == {"a", "b", "c"}
 
 
-@pytest.mark.embedding_server
-class TestVectorSearch(unittest.TestCase):
-    """Test vector search via ChromaDB."""
+def test_vector_neighbours_below_the_similarity_floor_are_left_out():
+    store = FakeStore(vector=[chunk("near", score=0.9, source="a"), chunk("far", score=0.1, source="b")])
 
-    def setUp(self):
-        self.temp_dir = tempfile.mkdtemp()
-        self.chroma = ChromaManager(
-            db_path=self.temp_dir,
-            collection_name="test_vector",
-        )
-
-        texts = [
-            "Comment créer une facture dans Odoo",
-            "Gestion des stocks et inventaire",
-            "class SaleOrder(models.Model): _name = 'sale.order'",
-        ]
-        metadatas = [
-            {"source": "doc1.pdf", "type": "doc_pdf", "module": "account"},
-            {"source": "doc2.pdf", "type": "doc_pdf", "module": "stock"},
-            {"source": "sale.py", "type": "code_python", "module": "sale"},
-        ]
-        self.chroma.add_chunks(texts, metadatas)
-
-    def test_basic_vector_search(self):
-        # ChromaManager.query() is mocked: this checks the filtering/scoring logic of
-        # vector_search(), not the semantic quality of an embedding model.
-        fake_raw = {
-            "results": [
-                {
-                    "id": "doc1-chunk0",
-                    "document": "Comment créer une facture dans Odoo",
-                    "distance": 0.1,
-                    "similarity": 0.9,
-                    "metadata": {"source": "doc1.pdf", "type": "doc_pdf", "module": "account"},
-                },
-            ],
-            "count": 1,
-        }
-        with patch.object(self.chroma, "query", return_value=fake_raw) as mock_query:
-            results = vector_search(self.chroma, "créer facture", top_k=2)
-        mock_query.assert_called_once_with(query_text="créer facture", top_k=2, where=None)
-        self.assertTrue(len(results) > 0)
-        self.assertIn("score", results[0])
-
-    def test_vector_search_with_filter(self):
-        results = vector_search(
-            self.chroma, "modèle Odoo", top_k=5,
-            where={"type": {"$eq": "code_python"}}
-        )
-        for r in results:
-            self.assertEqual(r["metadata"]["type"], "code_python")
+    assert [item["id"] for item in hybrid_search(store, "question", top_k=10, min_similarity=0.2)] == ["near"]
 
 
-@pytest.mark.embedding_server
-class TestHybridSearch(unittest.TestCase):
-    """Test full hybrid search pipeline."""
+def test_retrieve_returns_at_most_top_k_scored_passages():
+    store = FakeStore(vector=[chunk(f"v{i}", score=0.9 - i / 100, source=f"s{i}", chunk_index=0) for i in range(8)])
 
-    def setUp(self):
-        self.temp_dir = tempfile.mkdtemp()
-        self.chroma = ChromaManager(
-            db_path=self.temp_dir,
-            collection_name="test_hybrid",
-        )
+    results = retrieve_passages("question", top_k=3, store=store)
 
-        texts = [
-            "Comment créer une facture client dans le module comptabilité Odoo 17",
-            "La gestion des stocks utilise les emplacements et les règles de réassort",
-            "class AccountMove(models.Model): _name = 'account.move' _inherit = 'mail.thread'",
-            "def action_post(self): Valider et publier la facture avec vérification des lignes",
-            "Les commandes de vente sont créées depuis le module Sale dans Odoo",
-        ]
-        metadatas = [
-            {"source": "compta.pdf", "type": "doc_pdf", "module": "account"},
-            {"source": "stock.pdf", "type": "doc_pdf", "module": "stock"},
-            {"source": "account_move.py", "type": "code_python", "module": "account"},
-            {"source": "account_move.py", "type": "code_python", "module": "account"},
-            {"source": "ventes.pdf", "type": "doc_pdf", "module": "sale"},
-        ]
-        self.chroma.add_chunks(texts, metadatas)
-
-        self.bm25 = BM25Index()
-        self.bm25.build_from_chroma(self.chroma)
-
-    def test_hybrid_returns_results(self):
-        results = hybrid_search(
-            self.chroma, self.bm25, "facture comptabilité Odoo",
-            relevance_threshold=0.0,
-        )
-        self.assertTrue(len(results) > 0)
-
-    def test_hybrid_combines_both_sources(self):
-        # A query that has strong keyword match AND semantic match
-        results = hybrid_search(
-            self.chroma, self.bm25, "AccountMove account.move facture",
-            relevance_threshold=0.0,
-        )
-        self.assertTrue(len(results) >= 2)
-
-    def test_threshold_filters_results(self):
-        results_low = hybrid_search(
-            self.chroma, self.bm25, "facture",
-            relevance_threshold=0.0,
-        )
-        results_high = hybrid_search(
-            self.chroma, self.bm25, "facture",
-            relevance_threshold=0.9,
-        )
-        self.assertGreaterEqual(len(results_low), len(results_high))
+    assert [item["id"] for item in results] == ["v0", "v1", "v2"]
+    assert "rrf_score" in results[0]
 
 
-@pytest.mark.embedding_server
-class TestRetrievePipeline(unittest.TestCase):
-    """Test the full retrieve() pipeline end-to-end."""
-
-    def setUp(self):
-        self.temp_dir = tempfile.mkdtemp()
-        self.chroma = ChromaManager(
-            db_path=self.temp_dir,
-            collection_name="test_retrieve",
-        )
-
-        texts = [
-            "Comment créer une facture client dans le module comptabilité Odoo 17",
-            "La gestion des stocks utilise les emplacements et les règles de réassort",
-            "class AccountMove(models.Model): _name = 'account.move' _inherit = 'mail.thread'",
-            "def action_post(self): Valider et publier la facture avec vérification",
-            "Les commandes de vente sont créées depuis le module Sale dans Odoo",
-            "Le module CRM gère les opportunités et le pipeline commercial",
-            "Odoo utilise le framework OWL pour les composants JavaScript frontend",
-            "Les droits d'accès sont définis dans ir.model.access.csv",
-        ]
-        metadatas = [
-            {"source": "compta.pdf", "type": "doc_pdf", "module": "account"},
-            {"source": "stock.pdf", "type": "doc_pdf", "module": "stock"},
-            {"source": "account_move.py", "type": "code_python", "module": "account"},
-            {"source": "account_move.py", "type": "code_python", "module": "account"},
-            {"source": "ventes.pdf", "type": "doc_pdf", "module": "sale"},
-            {"source": "crm.pdf", "type": "doc_pdf", "module": "crm"},
-            {"source": "owl.pdf", "type": "doc_wiki", "module": "web"},
-            {"source": "security.pdf", "type": "doc_pdf", "module": "base"},
-        ]
-        self.chroma.add_chunks(texts, metadatas)
-
-    def test_full_pipeline(self):
-        results = retrieve(
-            "Comment créer une facture ?",
-            top_k=3,
-            chroma_manager=self.chroma,
-        )
-        self.assertTrue(len(results) > 0)
-        self.assertLessEqual(len(results), 3)
-
-    def test_pipeline_returns_rrf_scores(self):
-        results = retrieve(
-            "gestion stock",
-            top_k=3,
-            chroma_manager=self.chroma,
-        )
-        self.assertTrue(len(results) > 0)
-        self.assertIn("rrf_score", results[0])
-
-    def test_pipeline_code_query(self):
-        results = retrieve(
-            "AccountMove action_post",
-            top_k=3,
-            chroma_manager=self.chroma,
-        )
-        self.assertTrue(len(results) > 0)
-
-    def test_pipeline_no_results_for_irrelevant(self):
-        results = retrieve(
-            "quantum physics black hole",
-            top_k=3,
-            chroma_manager=self.chroma,
-            relevance_threshold=0.8,
-        )
-        # Should have few or no results for totally irrelevant query
-        # (threshold is high)
-        self.assertLessEqual(len(results), 3)
+def test_retrieve_returns_nothing_when_no_passage_matches():
+    assert retrieve_passages("question", top_k=3, store=FakeStore()) == []
 
 
-def test_vector_search_lets_a_backend_failure_reach_the_caller():
-    manager = Mock()
-    manager.query.side_effect = ConnectionError("embedding server unreachable")
+def test_a_store_failure_reaches_the_caller():
+    class Broken(FakeStore):
+        def vector_search(self, query, top_k, min_similarity):
+            raise ConnectionError("embedding server unreachable")
+
     with pytest.raises(ConnectionError):
-        vector_search(manager, "question")
-
-
-if __name__ == "__main__":
-    unittest.main()
+        retrieve_passages("question", store=Broken())

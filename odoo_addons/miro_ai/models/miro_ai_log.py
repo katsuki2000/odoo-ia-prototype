@@ -17,7 +17,7 @@ UNFINISHED_STATES = ('pending', 'running')
 
 def _answer_values(response):
     """What the history keeps of an engine response; the link to check is rebuilt under the reader's rights."""
-    from ..controllers.verify_link import verify_link
+    from ..engine.erp_data.tools.verify_link import verify_link
 
     return {
         'answer': response.answer,
@@ -132,6 +132,10 @@ class MiroAiLog(models.Model):
     def _queue_is_full(self, max_pending):
         return self.sudo().search_count([('state', 'in', UNFINISHED_STATES)]) >= max_pending
 
+    def _translate(self, text):
+        """A fixed text of the engine in the language of the request (the msgids are exported from the engine)."""
+        return _(text)
+
     def _unavailable_message(self):
         return _("The assistant is temporarily unavailable. Please try again in a moment; "
                  "if the problem persists, contact the administrator.")
@@ -182,6 +186,8 @@ class MiroAiLog(models.Model):
         from ..engine.config.runtime import RuntimeConfig
         from ..engine.config.settings import CHAT_HISTORY_MAX_MESSAGES
         from ..engine.core.graph.answer import answer_question
+        from ..engine.core.messages import bound_translator
+        from ..engine.document_rag.vectorstore.chunk_store import chunk_store_cursor
 
         self.ensure_one()
         requester = self.with_user(self.user_id)
@@ -189,9 +195,10 @@ class MiroAiLog(models.Model):
             config = RuntimeConfig.from_settings(self.env['miro.ai.settings'].sudo().get_active_settings())
             history = requester._chat_history(self.session_id, CHAT_HISTORY_MAX_MESSAGES // 2)
             attachments = requester.env['miro.ai.attachment']._conversation_files(self.session_id)
-            values = _answer_values(answer_question(
-                self.question, history, attachments, self.source_mode, self.user_id.id, self.company_id.id,
-                self.language, self.env.cr.dbname, config))
+            with chunk_store_cursor(self.env.cr), bound_translator(self._translate):
+                values = _answer_values(answer_question(
+                    self.question, history, attachments, self.source_mode, self.user_id.id, self.company_id.id,
+                    self.language, self.env.cr.dbname, config))
         except Exception:
             _logger.exception("Miro AI: the answer failed")
             values = {'answer': self._unavailable_message(), 'state': 'error'}

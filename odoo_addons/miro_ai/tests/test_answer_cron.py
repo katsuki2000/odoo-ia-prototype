@@ -119,3 +119,23 @@ class TestAnswerCron(MiroAiCase):
 
     def test_the_reasoning_trace_is_off_by_default(self):
         self.assertFalse(self.env['miro.ai.settings'].new({}).reasoning_trace_enabled)
+
+
+@tagged('post_install', '-at_install')
+class TestAnswerLanguage(MiroAiCase):
+
+    def test_the_fixed_texts_of_the_engine_are_written_in_the_language_of_the_requester(self):
+        from ..engine.core.messages import NO_DATA_ANSWER, translated
+        from ..engine.core.schemas import AssistantResponse
+
+        log = self.logs.browse(self.start(self.alice, language="fr_FR"))
+
+        with self.answering(side_effect=lambda *args: AssistantResponse(answer=translated(NO_DATA_ANSWER), confidence=0.5)):
+            self.answer_pending()
+
+        self.assertEqual(log.answer, "Je n'ai aucune donnée disponible pour répondre à cette question.")
+
+    def test_an_english_user_keeps_the_english_text(self):
+        from ..engine.core.messages import NO_DATA_ANSWER
+
+        self.assertEqual(self.logs.with_context(lang='en_US')._translate(NO_DATA_ANSWER), NO_DATA_ANSWER)

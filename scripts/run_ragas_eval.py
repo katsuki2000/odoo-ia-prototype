@@ -13,27 +13,27 @@ import asyncio
 import json
 import re
 import sys
-from pathlib import Path
 
 from openai import AsyncOpenAI
 from ragas.embeddings.base import embedding_factory
 from ragas.llms.base import llm_factory
 from ragas.metrics.collections import AnswerRelevancy, Faithfulness
 
-project_root = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(project_root))
+import project_env
+
+PROJECT_ROOT = project_env.setup()
 
 import engine.config.settings as settings
 from evaluation import run_store
 from evaluation.bench_common import mean, pct
 from evaluation.settings import RAGAS_JUDGE_MAX_TOKENS
 
-ANSWERS_PATH = project_root / 'captures' / 'rag_model_eval.jsonl'
-CONTEXTS_PATH = project_root / 'captures' / 'rag_eval_contexts.json'
+ANSWERS_PATH = PROJECT_ROOT / 'captures' / 'rag_model_eval.jsonl'
+CONTEXTS_PATH = PROJECT_ROOT / 'captures' / 'rag_eval_contexts.json'
 
 
 def results_path(judge):
-    return project_root / 'captures' / f'ragas_eval_{re.sub(r"[^A-Za-z0-9._-]+", "_", judge)}.jsonl'
+    return PROJECT_ROOT / 'captures' / f'ragas_eval_{re.sub(r"[^A-Za-z0-9._-]+", "_", judge)}.jsonl'
 
 
 def scorable_answers(runs):

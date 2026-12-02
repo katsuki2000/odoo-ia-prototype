@@ -1,15 +1,12 @@
 import re
 from dataclasses import dataclass
 
+from ..messages import RETIREMENT_NOTICE, translated
 from ..schemas import ClaimType
 
 GROUP_XMLID_RE = re.compile(r"\b[a-z][a-z0-9_]*\.group_[a-z0-9_]+\b")
 METHOD_CALL_RE = re.compile(r"(?<![\w.])((?:[a-z][a-z0-9_]*\.)*)(_*[a-z][a-z0-9_]*)\(\)")
 SOURCE_FOOTER_RE = re.compile(r"^\[Source\b[^\n]*", re.MULTILINE)
-SYSTEM_BLOCK_RE = re.compile(
-    r"^\[(?:RESTRICTED ACCESS|DETERMINISTIC VERIFICATION)\].*",
-    re.MULTILINE | re.DOTALL | re.IGNORECASE,
-)
 
 _FENCED_CODE_RE = re.compile(r"```.*?```", re.DOTALL)
 _LINK_TARGET_RE = re.compile(r"\]\([^)\s]*\)")
@@ -120,8 +117,13 @@ def _merge(claims: list[Claim]) -> list[Claim]:
     return list(merged.values())
 
 
+def retirement_notice_re() -> re.Pattern:
+    """The notice of a verified answer, in the language of the request: what it names is not checked again."""
+    return re.compile(rf"^{re.escape(translated(RETIREMENT_NOTICE))}.*", re.MULTILINE | re.DOTALL)
+
+
 def extract_claims(answer: str) -> list[Claim]:
-    visible = _mask(answer, (_FENCED_CODE_RE, _LINK_TARGET_RE, SOURCE_FOOTER_RE, SYSTEM_BLOCK_RE))
+    visible = _mask(answer, (_FENCED_CODE_RE, _LINK_TARGET_RE, SOURCE_FOOTER_RE, retirement_notice_re()))
     claims = [
         Claim(ClaimType.GROUP, match.group(), match.group(), ((match.start(), match.end()),))
         for match in GROUP_XMLID_RE.finditer(visible)

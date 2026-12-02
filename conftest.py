@@ -5,9 +5,14 @@ embedding_server are skipped when it cannot be reached. The Odoo runtime is neve
 except by tests marked integration.
 """
 
-import pytest
+from pathlib import Path
 
-from engine.config import settings
+import pytest
+from dotenv import load_dotenv
+
+load_dotenv(Path(__file__).resolve().parent / '.env')
+
+from engine.config import settings  # noqa: E402
 
 UNREACHABLE_ODOO_URL = "http://127.0.0.1:9"
 EMBEDDING_PROBE_TIMEOUT_SECONDS = 5

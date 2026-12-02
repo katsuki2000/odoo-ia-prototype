@@ -8,7 +8,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from ...config import settings
 from ...core.llm import get_chat_llm, invoke_llm
-from ...core.messages import INCOMPLETE_ANSWER
+from ...core.messages import INCOMPLETE_ANSWER, translated
 from ...document_rag.attachments.message import question_content
 
 logger = logging.getLogger(__name__)
@@ -23,7 +23,6 @@ class QueryPlan(BaseModel):
     conditions: list[str] = Field(default_factory=list)
     result_kind: Literal["count", "list", "aggregate", "top", "detail", "unknown"]
     ambiguity: str | None = None
-    answer_language: str = Field(min_length=1)
 
 
 MEASURE_TOOLS = frozenset({"read_group", "search_read", "read"})
@@ -47,15 +46,14 @@ def required_filter_count(plan: QueryPlan) -> int:
 
 
 def format_query_plan(plan: QueryPlan) -> str:
-    conditions = "\n".join(f"- {condition}" for condition in plan.conditions) or "aucune"
+    conditions = "\n".join(f"- {condition}" for condition in plan.conditions) or "none"
     return (
-        "Plan métier obligatoire (à vérifier avec fields_get avant toute lecture) :\n"
-        f"- Sujet obligatoire : {plan.subject}\n"
-        f"- Portée du sujet : {plan.subject_scope}\n"
-        f"- Conditions obligatoires :\n{conditions}\n"
-        f"- Résultat : {plan.result_kind}\n"
-        f"- Ambiguïté : {plan.ambiguity or 'aucune'}\n"
-        f"- Langue de la réponse : {plan.answer_language}, libellés Odoo non traduits"
+        "Mandatory business plan (to check with fields_get before any read):\n"
+        f"- Mandatory subject: {plan.subject}\n"
+        f"- Scope of the subject: {plan.subject_scope}\n"
+        f"- Mandatory conditions:\n{conditions}\n"
+        f"- Result: {plan.result_kind}\n"
+        f"- Ambiguity: {plan.ambiguity or 'none'}"
     )
 
 
@@ -116,10 +114,10 @@ def resolve_orm_tools() -> List[Any]:
 
 
 FILE_PLANNING_RULE = (
-    " Des fichiers de l'utilisateur accompagnent la question. file_use vaut only quand la réponse est écrite "
-    "dans ces fichiers seuls, sans lire de données Odoo ; with_odoo quand il faut les fichiers et des données "
-    "Odoo, y compris quand le fichier est une capture d'écran d'Odoo et que la question demande le rôle ou "
-    "l'explication de ce qu'elle montre (champ, menu, modèle) ; none quand la question n'a pas de rapport avec eux."
+    " Files of the user come with the question. file_use is only when the answer is written "
+    "in these files alone, without reading Odoo data; with_odoo when the files and Odoo data are both needed, "
+    "including when the file is a screenshot of Odoo and the question asks for the role or "
+    "the explanation of what it shows (field, menu, model); none when the question is unrelated to them."
 )
 
 
@@ -136,22 +134,23 @@ def plan_orm_question(question: str, llm_builder=None, attachments: list | None 
     try:
         messages = [
             SystemMessage(content=(
-                "Planifie une question de données Odoo avant toute lecture. Ne réponds pas à la question. "
-                "Extrais le sujet métier, chaque condition obligatoire et le type de résultat demandé : "
-                "count = nombre d'enregistrements ; aggregate = somme, total ou moyenne d'une valeur numérique ; "
-                "list = liste ; top = classement ; detail = fiche d'un enregistrement. "
-                "Le sujet décrit uniquement le type d'objet ; transfère son état, son type métier, sa partie "
-                "prenante et toute autre précision dans les conditions. Les conditions restent exprimées en langage "
-                "métier : n'invente aucun nom technique de modèle, champ ou valeur. Chaque qualificatif est une "
-                "condition distincte, sauf lorsqu'une expression explique la définition de la précédente : combine "
-                "alors ces reformulations équivalentes en une seule condition. Les colonnes ou valeurs "
-                "demandées (« avec leur montant ») et la mention du contexte de lecture courant (« de la société "
-                "courante ») ne sont pas des conditions. Dans « pour chaque X, quels Y », le sujet est X ; Y est la valeur demandée, pas une condition. Si le sujet est une expression composée (par exemple « factures clients », "
-                "« commandes fournisseurs » ou « écritures comptables »), renseigne `subject_scope=model` si elle nomme "
-                "le type d'objet porte par le modele, ou `subject_scope=subset` si elle designe une population a filtrer. "
-                "Ne choisis pas `subset` uniquement parce que l'expression contient plusieurs mots. "
-                "Si une condition est ambiguë, signale-la dans ambiguity. "
-                "answer_language : nom de la langue dans laquelle la question est écrite."
+                "Plan a question about Odoo data before any read. Do not answer the question. "
+                "Extract the business subject, each mandatory condition and the kind of result requested: "
+                "count = number of records; aggregate = sum, total or average of a numeric value; "
+                "list = list; top = ranking; detail = record sheet. "
+                "The subject only describes the type of object; move its state, its business type, its "
+                "stakeholder and any other detail to the conditions. The conditions stay expressed in business "
+                "language: invent no technical name of model, field or value. Each qualifier is a "
+                "distinct condition, except when an expression explains the definition of the previous one: then "
+                "combine these equivalent rephrasings into a single condition. The columns or values "
+                "requested (\"with their amount\") and the mention of the current read context (\"of the current "
+                "company\") are not conditions. In \"for each X, which Y\", the subject is X; Y is the value "
+                "requested, not a condition. If the subject is a compound expression (for example \"customer "
+                "invoices\", \"vendor orders\" or \"journal entries\"), set `subject_scope=model` if it names "
+                "the type of object carried by the model, or `subject_scope=subset` if it designates a population to filter. "
+                "Do not choose `subset` only because the expression has several words. "
+                "If a condition is ambiguous, report it in ambiguity. "
+                "Write the subject, the conditions and the ambiguity in the language of the question."
             ) + (FILE_PLANNING_RULE if attachments else "")),
             HumanMessage(content=question_content(question, attachments or [], with_text=True)),
         ]
@@ -214,7 +213,7 @@ def force_final_synthesis(question: str, tool_observations: List[str]) -> Tuple[
         return _single_answer(build_orm_synthesis_prompt(question, tool_observations)), 1
     except Exception as exc:
         logger.error("Forced synthesis failed: %s", exc)
-        return INCOMPLETE_ANSWER, 1
+        return translated(INCOMPLETE_ANSWER), 1
 
 
 def explain_refusals(question: str, tool_observations: List[str]) -> Tuple[str, int]:

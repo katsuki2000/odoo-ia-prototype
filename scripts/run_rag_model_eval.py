@@ -32,13 +32,13 @@ import json
 import re
 import sys
 import time
-from pathlib import Path
 from unittest import mock
 
 import requests
 
-project_root = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(project_root))
+import project_env
+
+PROJECT_ROOT = project_env.setup()
 
 import engine.config.settings as settings
 from evaluation import run_store
@@ -51,9 +51,9 @@ from engine.core.graph.graph_nodes import retrieve
 from engine.core.messages import GENERATION_ERROR_ANSWER
 from engine.document_rag.generation.generate_node import generate
 
-QUESTIONS_PATH = project_root / 'evaluation' / 'data' / 'rag_eval_questions.json'
-CONTEXTS_PATH = project_root / 'captures' / 'rag_eval_contexts.json'
-RESULTS_PATH = project_root / 'captures' / 'rag_model_eval.jsonl'
+QUESTIONS_PATH = PROJECT_ROOT / 'evaluation' / 'data' / 'rag_eval_questions.json'
+CONTEXTS_PATH = PROJECT_ROOT / 'captures' / 'rag_eval_contexts.json'
+RESULTS_PATH = PROJECT_ROOT / 'captures' / 'rag_model_eval.jsonl'
 
 
 # Matched on normalize() output: lowercase, no accent, no space. Models word a refusal in their own way

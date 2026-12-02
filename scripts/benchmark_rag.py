@@ -12,15 +12,14 @@ Usage:
 
 import argparse
 import statistics
-import sys
 import time
-from pathlib import Path
 
-PROJECT_ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(PROJECT_ROOT))
+import project_env
+
+project_env.setup()
 
 from engine.core.schemas import source_display_title
-from engine.document_rag.retrieval.search import quick_retrieve
+from engine.document_rag.retrieval.search import retrieve_passages
 
 # Questions are in French because the indexed corpus is French.
 BENCHMARK_CASES = [
@@ -130,7 +129,7 @@ def run_benchmark(retrieval_only: bool = False, top_k: int = 4):
         print(f"[{idx}/{len(BENCHMARK_CASES)}] [{fmt}] {q}")
 
         t0 = time.time()
-        chunks = quick_retrieve(q, top_k=top_k)
+        chunks = retrieve_passages(q, top_k=top_k)
         retrieval_duration = time.time() - t0
         total_retrieval_time += retrieval_duration
 

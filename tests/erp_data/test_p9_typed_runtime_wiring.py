@@ -45,25 +45,17 @@ def _fake_read_execute(tool_call, _tools, _plan=None):
 
 def test_resolve_orm_tools_exposes_only_generic_read_primitives():
     tools = resolve_orm_tools()
-    names = {tool.name for tool in tools}
-    assert names == {
-        "list_models",
-        "fields_get",
-        "search",
-        "read",
-        "search_read",
-        "search_count",
-        "read_group",
-        "name_search",
-    }
+    from engine.erp_data.tools.read_tools import READ_ONLY_ORM_TOOLS
+
+    assert {tool.name for tool in tools} == set(READ_ONLY_ORM_TOOLS)
 
 
 def test_orm_prompt_requires_instance_schema_and_evidence():
     messages = build_orm_agent_messages("Combien de partenaires ?")
     assert messages[0].content == ORM_AGENT_SYSTEM_PROMPT
-    assert "modules personnalisés" in messages[0].content
-    assert "Ne suppose jamais qu'un modèle" in messages[0].content
-    assert "seule source de faits" in messages[0].content
+    assert "Custom modules" in messages[0].content
+    assert "Never assume that a model" in messages[0].content
+    assert "only source of facts" in messages[0].content
 
 
 def test_orm_domain_schema_requires_triplets_and_rejects_object_leaves():
@@ -96,7 +88,7 @@ UNPAID = ("payment_state", "=", "not_paid")
 def _plan(conditions, subject_scope="model"):
     return QueryPlan(
         subject="customer invoices", subject_scope=subject_scope, conditions=conditions,
-        result_kind="count", answer_language="English",
+        result_kind="count",
     )
 
 
@@ -218,37 +210,37 @@ def test_condition_filters_is_no_longer_part_of_the_tool_contract():
 def test_orm_prompt_documents_the_odoo_domain_shape():
     from engine.erp_data.agent.orm_agent_helpers import format_query_plan
 
-    assert "liste de triplets [champ, opérateur, valeur]" in ORM_AGENT_SYSTEM_PROMPT
-    assert "N'envoie jamais une condition sous forme d'objet" in ORM_AGENT_SYSTEM_PROMPT
+    assert "list of triplets [field, operator, value]" in ORM_AGENT_SYSTEM_PROMPT
+    assert "Never send a condition as an object" in ORM_AGENT_SYSTEM_PROMPT
     assert "condition_filters" not in ORM_AGENT_SYSTEM_PROMPT
     assert "subject_scope" in ORM_AGENT_SYSTEM_PROMPT
-    assert "ne demande aucun filtre" in ORM_AGENT_SYSTEM_PROMPT
+    assert "needs no filter" in ORM_AGENT_SYSTEM_PROMPT
     text = format_query_plan(QueryPlan(
         subject="opportunités", subject_scope="subset", conditions=["perdues", "sans motif de perte"],
-        result_kind="count", answer_language="français",
+        result_kind="count",
     ))
-    assert "Sujet obligatoire : opportunités" in text
-    assert "Portée du sujet : subset" in text
+    assert "Mandatory subject: opportunités" in text
+    assert "Scope of the subject: subset" in text
     assert "au moins" not in text
 
 
 def test_orm_messages_carry_the_business_plan():
     messages = build_orm_agent_messages("Combien d'opportunités ouvertes ?", query_plan="Conditions: active")
-    assert messages[2].content == "Conditions: active"
+    assert messages[3].content == "Conditions: active"
 
 
 def test_orm_messages_carry_the_current_date():
     from datetime import datetime, timezone
 
     messages = build_orm_agent_messages("Combien a-t-on dépensé le mois dernier ?")
-    assert messages[1].content == f"Date du jour (UTC) : {datetime.now(timezone.utc).date().isoformat()}."
+    assert messages[2].content == f"Date of the day (UTC): {datetime.now(timezone.utc).date().isoformat()}."
 
 
 def test_orm_messages_state_the_active_company_only_when_known():
     named = build_orm_agent_messages("Combien de ventes ?", company_name="My Company (Chicago)")
-    assert "Société active : My Company (Chicago)." in [message.content for message in named]
+    assert "Active company: My Company (Chicago)." in [message.content for message in named]
     unnamed = build_orm_agent_messages("Combien de ventes ?")
-    assert not any(str(message.content).startswith("Société active") for message in unnamed)
+    assert not any(str(message.content).startswith("Active company") for message in unnamed)
 
 
 def test_react_loop_tells_the_model_which_company_it_reads(monkeypatch):
@@ -268,7 +260,7 @@ def test_react_loop_tells_the_model_which_company_it_reads(monkeypatch):
 
     node._run_react("Combien de ventes ?", [], MagicMock(), "trace")
 
-    assert "Société active : My Company (Chicago)." in [message.content for message in seen]
+    assert "Active company: My Company (Chicago)." in [message.content for message in seen]
 
 
 def test_query_planner_returns_structured_business_constraints(monkeypatch):
@@ -281,7 +273,6 @@ def test_query_planner_returns_structured_business_constraints(monkeypatch):
         subject="opportunités",
         conditions=["type opportunité", "actives", "ni gagnées ni perdues"],
         result_kind="count",
-        answer_language="français",
     )
     monkeypatch.setattr("engine.erp_data.agent.orm_agent_helpers.invoke_llm", lambda *_args: expected)
     plan, calls = plan_orm_question("Combien d'opportunités ouvertes ?", lambda **_kwargs: StructuredPlanner())
@@ -300,7 +291,6 @@ def test_query_planner_keeps_the_compound_subject_available_for_domain_mapping(m
         subject_scope="subset",
         conditions=["publiées"],
         result_kind="count",
-        answer_language="français",
     )
     monkeypatch.setattr("engine.erp_data.agent.orm_agent_helpers.invoke_llm", lambda *_args: raw_plan)
     plan, calls = plan_orm_question(
@@ -324,7 +314,6 @@ def test_query_planner_keeps_an_explicit_subject_condition(monkeypatch):
         subject="customer invoices",
         conditions=["customer invoices", "posted"],
         result_kind="count",
-        answer_language="English",
     )
     monkeypatch.setattr("engine.erp_data.agent.orm_agent_helpers.invoke_llm", lambda *_args: raw_plan)
     plan, _calls = plan_orm_question(
@@ -518,7 +507,7 @@ def test_an_answer_is_kept_when_the_read_domain_misses_a_plan_condition(monkeypa
 
     plan = QueryPlan(
         subject="customer invoices", conditions=["posted", "unpaid"],
-        result_kind="count", answer_language="English",
+        result_kind="count",
     )
     response = _run_loop_with_tool_outcome(
         monkeypatch, "Il y a 31 factures.", record_read=True, plan=plan, covers_plan=False,
@@ -553,7 +542,7 @@ def test_repeated_query_refusals_stop_the_react_loop(monkeypatch):
 
     plan = QueryPlan(
         subject="customer invoices", conditions=["posted"],
-        result_kind="count", answer_language="English",
+        result_kind="count",
     )
     monkeypatch.setattr(node, "plan_orm_question", lambda *_args: (plan, 1))
     monkeypatch.setattr(node, "resolve_orm_tools", lambda: [])
@@ -592,7 +581,7 @@ def test_contract_refusal_does_not_consume_backend_correction_attempt(monkeypatc
         ("search_count", {}, "4 records", True),
     ])
 
-    plan = QueryPlan(subject="tâches", conditions=["restantes"], result_kind="count", answer_language="français")
+    plan = QueryPlan(subject="tâches", conditions=["restantes"], result_kind="count")
     monkeypatch.setattr(node, "_build_llm", lambda **_kwargs: FakeLlm())
     monkeypatch.setattr(node, "resolve_orm_tools", lambda: [])
     monkeypatch.setattr(node, "invoke_llm", lambda *_args: next(replies))
@@ -605,40 +594,40 @@ def test_contract_refusal_does_not_consume_backend_correction_attempt(monkeypatc
 
 
 def test_prompt_asks_the_user_for_a_limit_when_a_result_is_truncated():
-    assert "limite" in ORM_AGENT_SYSTEM_PROMPT and "display_truncated" in ORM_AGENT_SYSTEM_PROMPT
-    assert "valeurs fictives" in ORM_AGENT_SYSTEM_PROMPT
+    assert "limit" in ORM_AGENT_SYSTEM_PROMPT and "display_truncated" in ORM_AGENT_SYSTEM_PROMPT
+    assert "fictitious values" in ORM_AGENT_SYSTEM_PROMPT
 
 
 def test_prompt_sends_an_unknown_model_to_list_models_but_a_known_one_to_fields_get():
-    assert "Ne devine jamais le nom technique d'un modèle inconnu ou refusé" in ORM_AGENT_SYSTEM_PROMPT
-    assert "Un modèle standard d'Odoo que tu connais se lit directement avec fields_get" in ORM_AGENT_SYSTEM_PROMPT
-    assert "libellés de rapport" in ORM_AGENT_SYSTEM_PROMPT
+    assert "Never guess the technical name of an unknown or refused model" in ORM_AGENT_SYSTEM_PROMPT
+    assert "A standard Odoo model you know is read directly with fields_get" in ORM_AGENT_SYSTEM_PROMPT
+    assert "report, statistics or analysis labels" in ORM_AGENT_SYSTEM_PROMPT
 
 
 def test_prompt_asks_for_business_language_in_the_answer():
-    assert "langage métier" in ORM_AGENT_SYSTEM_PROMPT
-    assert "ni nom d'outil" in ORM_AGENT_SYSTEM_PROMPT
-    assert "cite les" not in ORM_AGENT_SYSTEM_PROMPT
+    assert "business language" in ORM_AGENT_SYSTEM_PROMPT
+    assert "contains no tool name" in ORM_AGENT_SYSTEM_PROMPT
+    assert "cite the" not in ORM_AGENT_SYSTEM_PROMPT
 
 
-def test_prompt_keeps_the_instance_labels_of_fields_and_selection_values_untranslated():
-    assert "les champs et les valeurs de sélection (statuts, types) par leur libellé exact" in ORM_AGENT_SYSTEM_PROMPT
-    assert "sans le traduire" in ORM_AGENT_SYSTEM_PROMPT
+def test_prompt_names_fields_and_selection_values_by_the_labels_odoo_returns_in_the_user_language():
+    assert "selection values (statuses, types) by their exact label as returned by Odoo" in ORM_AGENT_SYSTEM_PROMPT
+    assert "in the language of the user" in ORM_AGENT_SYSTEM_PROMPT
 
 
 def test_prompt_does_not_equate_related_display_names_with_business_state():
-    assert "champ explicite de type booléen, sélection ou pourcentage" in ORM_AGENT_SYSTEM_PROMPT
-    assert "Ne remplace jamais cet état par des noms d'affichage" in ORM_AGENT_SYSTEM_PROMPT
+    assert "explicit boolean, selection or percentage field" in ORM_AGENT_SYSTEM_PROMPT
+    assert "Never replace this state with display names" in ORM_AGENT_SYSTEM_PROMPT
 
 
 def test_prompt_requires_a_read_for_existence_and_count_questions():
-    assert "Une question d'existence ou de comptage" in ORM_AGENT_SYSTEM_PROMPT
-    assert "jamais du schéma seul" in ORM_AGENT_SYSTEM_PROMPT
+    assert "A question of existence or count" in ORM_AGENT_SYSTEM_PROMPT
+    assert "never from the schema alone" in ORM_AGENT_SYSTEM_PROMPT
 
 
 def test_prompt_lists_every_parent_for_a_for_each_question():
-    assert "pour chaque X, quels Y" in ORM_AGENT_SYSTEM_PROMPT
-    assert "Ne pars pas de Y" in ORM_AGENT_SYSTEM_PROMPT
+    assert "for each X, which Y" in ORM_AGENT_SYSTEM_PROMPT
+    assert "Do not start from Y" in ORM_AGENT_SYSTEM_PROMPT
 
 
 def test_query_planner_prompt_makes_the_parent_of_a_for_each_question_the_subject(monkeypatch):
@@ -650,11 +639,11 @@ def test_query_planner_prompt_makes_the_parent_of_a_for_each_question_the_subjec
     monkeypatch.setattr(
         "engine.erp_data.agent.orm_agent_helpers.invoke_llm",
         lambda _llm, messages: sent.extend(messages) or QueryPlan(
-            subject="commandes", result_kind="list", answer_language="français"
+            subject="commandes", result_kind="list"
         ),
     )
     plan_orm_question("Pour chaque commande, quels transferts ?", lambda **_kwargs: StructuredPlanner())
-    assert "le sujet est X ; Y est la valeur demandée, pas une condition" in sent[0].content
+    assert "the subject is X; Y is the value requested, not a condition" in sent[0].content
 
 
 def test_refusal_prompt_forbids_data_and_technical_terms():
@@ -662,7 +651,7 @@ def test_refusal_prompt_forbids_data_and_technical_terms():
 
     prompt = build_orm_refusal_prompt("Combien de biens ?", ["ORM read refused: model missing"])
     assert "Combien de biens ?" in prompt and "ORM read refused: model missing" in prompt
-    assert "Ne donne ni donnée" in prompt
+    assert "Give no data" in prompt
 
 
 def test_explain_refusals_returns_the_text_or_an_empty_string_on_llm_failure(monkeypatch):
@@ -789,7 +778,7 @@ def test_only_the_retry_after_an_empty_reply_runs_warmer_than_the_deterministic_
 def test_counting_rows_does_not_answer_a_question_about_a_total(kind, tools, expected):
     from engine.erp_data.agent.orm_agent_helpers import counted_instead_of_measured
 
-    plan = QueryPlan(subject="dépenses", result_kind=kind, answer_language="English")
+    plan = QueryPlan(subject="dépenses", result_kind=kind)
     assert counted_instead_of_measured(plan, tools) is expected
     assert counted_instead_of_measured(None, tools) is False
 
@@ -806,7 +795,7 @@ def test_counting_rows_does_not_answer_a_question_about_a_total(kind, tools, exp
 def test_counting_rows_does_not_answer_a_question_about_a_list(kind, tools, expected):
     from engine.erp_data.agent.orm_agent_helpers import counted_instead_of_listed
 
-    plan = QueryPlan(subject="commandes", result_kind=kind, answer_language="English")
+    plan = QueryPlan(subject="commandes", result_kind=kind)
     assert counted_instead_of_listed(plan, tools) is expected
     assert counted_instead_of_listed(None, tools) is False
 
@@ -836,7 +825,7 @@ def test_a_count_answer_is_sent_back_once_to_read_the_measure_or_the_rows(monkey
     ])
     seen = []
 
-    plan = QueryPlan(subject="dépenses", result_kind=kind, answer_language="English")
+    plan = QueryPlan(subject="dépenses", result_kind=kind)
     monkeypatch.setattr(node, "plan_orm_question", lambda *_a: (plan, 1))
     monkeypatch.setattr(node, "resolve_orm_tools", lambda: [])
     monkeypatch.setattr(node, "_build_llm", lambda **_k: FakeLlm())
@@ -863,7 +852,7 @@ def test_a_count_answer_is_sent_back_once_to_read_the_measure_or_the_rows(monkey
 def test_a_plan_expecting_data_needs_a_record_read(kind, tools, expected):
     from engine.erp_data.agent.orm_agent_helpers import answered_without_reading
 
-    plan = QueryPlan(subject="factures", result_kind=kind, answer_language="English")
+    plan = QueryPlan(subject="factures", result_kind=kind)
     assert answered_without_reading(plan, tools) is expected
     assert answered_without_reading(None, tools) is False
 
@@ -885,7 +874,7 @@ def test_an_answer_without_any_read_is_sent_back_once_to_read(monkeypatch):
     ])
     seen = []
 
-    plan = QueryPlan(subject="factures", result_kind="count", answer_language="French")
+    plan = QueryPlan(subject="factures", result_kind="count")
     monkeypatch.setattr(node, "plan_orm_question", lambda *_a: (plan, 1))
     monkeypatch.setattr(node, "resolve_orm_tools", lambda: [])
     monkeypatch.setattr(node, "_build_llm", lambda **_k: FakeLlm())
@@ -921,7 +910,7 @@ def test_a_concept_without_model_is_answered_as_unavailable_without_source(monke
         _record_read(method="get_available_models")
         return tool_call["name"], {}, "models matching -> 0 models", False
 
-    plan = QueryPlan(subject="mise a disposition", result_kind="count", answer_language="French")
+    plan = QueryPlan(subject="mise a disposition", result_kind="count")
     monkeypatch.setattr(node, "plan_orm_question", lambda *_a: (plan, 1))
     monkeypatch.setattr(node, "resolve_orm_tools", lambda: [])
     monkeypatch.setattr(node, "_build_llm", lambda **_k: FakeLlm())
@@ -934,7 +923,7 @@ def test_a_concept_without_model_is_answered_as_unavailable_without_source(monke
     assert response.answer == absent
     assert response.sources == []
     assert response.confidence == ORM_CONFIDENCE_WITHOUT_DATA
-    reminders = [item for item in seen if "Tu réponds sans avoir lu de données" in item]
+    reminders = [item for item in seen if "You are answering without having read any data" in item]
     assert len(reminders) == 1
     assert "Ai-je des demandes de mise a disposition ?" in reminders[0]
     assert result["timing"]["hop_count"] == 2
@@ -943,7 +932,7 @@ def test_the_reminder_carries_the_question_so_it_is_not_taken_for_a_standing_ins
     from engine.erp_data.agent.prompts import NO_READ_REMINDER, build_read_reminder_message
 
     message = build_read_reminder_message("Quel est le dividende ?", NO_READ_REMINDER)
-    assert message.startswith("Question de l'utilisateur : Quel est le dividende ?")
+    assert message.startswith("Question of the user: Quel est le dividende ?")
     assert NO_READ_REMINDER in message
 
 
@@ -957,7 +946,7 @@ def test_the_reminder_to_read_is_sent_only_once(monkeypatch):
             return self
 
     replies = iter([AIMessage(content="Sur quelle période ?"), AIMessage(content="Précisez la période.")])
-    plan = QueryPlan(subject="factures", result_kind="list", answer_language="French")
+    plan = QueryPlan(subject="factures", result_kind="list")
     monkeypatch.setattr(node, "plan_orm_question", lambda *_a: (plan, 1))
     monkeypatch.setattr(node, "resolve_orm_tools", lambda: [])
     monkeypatch.setattr(node, "_build_llm", lambda **_k: FakeLlm())
@@ -968,16 +957,15 @@ def test_the_reminder_to_read_is_sent_only_once(monkeypatch):
     assert result["response"].answer == "Précisez la période."
 
 
-def test_plan_text_asks_for_the_question_language_with_untranslated_odoo_labels():
+def test_the_plan_does_not_choose_the_answer_language():
     from engine.erp_data.agent.orm_agent_helpers import format_query_plan
 
-    text = format_query_plan(QueryPlan(subject="expenses", result_kind="aggregate", answer_language="English"))
-    assert "Langue de la réponse : English" in text
-    assert "libellés Odoo non traduits" in text
+    assert "answer_language" not in QueryPlan.model_fields
+    assert "language" not in format_query_plan(QueryPlan(subject="expenses", result_kind="aggregate")).lower()
 
 
 def test_prompt_forbids_a_currency_that_the_data_does_not_show():
-    assert "N'ajoute aucune devise ni unité absente des observations" in ORM_AGENT_SYSTEM_PROMPT
+    assert "Add no currency or unit absent from the observations" in ORM_AGENT_SYSTEM_PROMPT
 
 
 def test_domain_leaves_written_as_strings_are_parsed():
@@ -996,8 +984,8 @@ def test_fields_get_exposes_the_currency_field_and_the_prompt_uses_it():
 
     assert "currency_field" in FIELD_ATTRIBUTES
     assert "currency_field" in ORM_AGENT_SYSTEM_PROMPT
-    assert "quand il est stocké" in ORM_AGENT_SYSTEM_PROMPT
-    assert "plusieurs sortes d'enregistrements" in ORM_AGENT_SYSTEM_PROMPT
+    assert "when it is stored" in ORM_AGENT_SYSTEM_PROMPT
+    assert "several kinds of records" in ORM_AGENT_SYSTEM_PROMPT
 
 
 def test_domain_leaves_written_as_flat_items_are_grouped():
@@ -1016,14 +1004,14 @@ def test_domain_leaves_written_as_flat_items_are_grouped():
 
 
 def test_prompt_asks_for_the_record_name_in_every_list_row():
-    assert "chaque ligne commence par son nom ou sa référence" in ORM_AGENT_SYSTEM_PROMPT
+    assert "each line starts with its name or reference" in ORM_AGENT_SYSTEM_PROMPT
 
 
 def test_prompt_reads_whole_lists_and_the_observation_limit_holds_them():
     from engine.config import settings
 
-    assert "lis toutes les lignes" in ORM_AGENT_SYSTEM_PROMPT
-    assert "nombre raisonnable" not in ORM_AGENT_SYSTEM_PROMPT
+    assert "read all the lines" in ORM_AGENT_SYSTEM_PROMPT
+    assert "reasonable number" not in ORM_AGENT_SYSTEM_PROMPT
     assert settings.ORM_OBSERVATION_MAX_CHARS >= 16000
 
 
@@ -1087,6 +1075,6 @@ def test_a_model_lost_after_a_successful_read_cites_no_source_and_says_so(monkey
 def test_orm_messages_state_the_requester_only_when_known():
     requester = {"user_id": 7, "name": "Marc Demo", "partner_id": 12}
     known = [m.content for m in build_orm_agent_messages("Mon dernier message ?", requester=requester)]
-    assert any("Demandeur : Marc Demo (res.users id 7, res.partner id 12)" in text for text in known)
+    assert any("Requester: Marc Demo (res.users id 7, res.partner id 12)" in text for text in known)
     unknown = [m.content for m in build_orm_agent_messages("Mon dernier message ?")]
-    assert not any(text.startswith("Demandeur :") for text in unknown)
+    assert not any(text.startswith("Requester:") for text in unknown)

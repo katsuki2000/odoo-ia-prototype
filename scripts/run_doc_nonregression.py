@@ -8,12 +8,12 @@ import re
 import sys
 import time
 import xmlrpc.client
-from pathlib import Path
 
 from tqdm import tqdm
 
-project_root = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(project_root))
+import project_env
+
+PROJECT_ROOT = project_env.setup()
 
 from engine.config import settings
 from engine.core.graph.graph import query_graph
@@ -23,8 +23,8 @@ from evaluation import settings as eval_settings
 from evaluation.odoo_auth import authenticate_odoo
 from evaluation.preflight import BackendUnavailable
 
-QUESTIONS_PATH = project_root / "evaluation" / "data" / "benchmark_questions.json"
-CAPTURES_DIR = project_root / "captures"
+QUESTIONS_PATH = PROJECT_ROOT / "evaluation" / "data" / "benchmark_questions.json"
+CAPTURES_DIR = PROJECT_ROOT / "captures"
 CATEGORY = "documentaire"
 TARGET_PERCENT = 85
 RETRY_MAX = 3

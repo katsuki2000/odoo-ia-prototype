@@ -2,4 +2,6 @@ id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
 access_miro_ai_settings_admin,miro.ai.settings admin,model_miro_ai_settings,base.group_system,1,1,1,1
 access_miro_ai_settings_group_admin,miro.ai.settings group admin,model_miro_ai_settings,group_miro_ai_admin,1,1,1,1
 access_miro_ai_log_user,miro.ai.log user,model_miro_ai_log,base.group_user,1,0,0,0
+access_miro_ai_document_chunk_admin,miro.ai.document.chunk admin,model_miro_ai_document_chunk,base.group_system,1,0,0,0
+access_miro_ai_document_chunk_group_admin,miro.ai.document.chunk group admin,model_miro_ai_document_chunk,group_miro_ai_admin,1,0,0,0
 access_miro_ai_attachment_user,miro.ai.attachment user,model_miro_ai_attachment,base.group_user,1,0,0,0

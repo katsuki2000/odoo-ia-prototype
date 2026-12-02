@@ -28,7 +28,7 @@ def test_generation_failure_does_not_expose_the_exception_to_the_user():
 
 
 def test_retrieve_node_lets_a_backend_failure_reach_the_pipeline():
-    with patch('engine.core.graph.graph_nodes.quick_retrieve', side_effect=ConnectionError('embedding server unreachable')):
+    with patch('engine.core.graph.graph_nodes.retrieve_passages', side_effect=ConnectionError('embedding server unreachable')):
         with pytest.raises(ConnectionError):
             retrieve({'question': 'Comment déployer un module ?'})
 
@@ -139,14 +139,14 @@ def test_contextualize_stores_the_standalone_question():
 
 def test_retrieve_searches_with_the_standalone_question():
     state = {'question': 'Et sa tranche ?', 'standalone_question': 'Tranche du BC-2025-00142 ?'}
-    with patch('engine.core.graph.graph_nodes.quick_retrieve', return_value=[]) as search:
+    with patch('engine.core.graph.graph_nodes.retrieve_passages', return_value=[]) as search:
         retrieve(state)
     search.assert_called_once_with('Tranche du BC-2025-00142 ?', top_k=RAG_TOP_K)
 
 
 def test_retrieve_puts_the_attached_files_before_the_retrieved_passages():
     attached = {'document': 'attached', 'metadata': {'source': 'a.txt'}}
-    with patch('engine.core.graph.graph_nodes.quick_retrieve', return_value=[{'document': 'drive'}]):
+    with patch('engine.core.graph.graph_nodes.retrieve_passages', return_value=[{'document': 'drive'}]):
         chunks = retrieve({'question': 'q', 'attachment_chunks': [attached]})['retrieved_chunks']
     assert [chunk['document'] for chunk in chunks] == ['attached', 'drive']
 

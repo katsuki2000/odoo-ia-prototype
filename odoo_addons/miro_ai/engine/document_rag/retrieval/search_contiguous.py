@@ -26,31 +26,20 @@ def contains_list_or_table(text: str) -> bool:
     return bool(LIST_OR_TABLE_RE.search(text))
 
 
-def fetch_source_chunks(chroma_manager: Any, source: str) -> dict[int, dict[str, Any]]:
+def fetch_source_chunks(store: Any, source: str) -> dict[int, dict[str, Any]]:
     """Fetch and index all chunks of a source by chunk_index."""
-    if not chroma_manager or not hasattr(chroma_manager, "collection"):
-        return {}
     try:
-        results = chroma_manager.collection.get(where={"source": source})
-        if not results or not results.get("ids"):
-            return {}
-        by_index = {}
-        for cid, doc, meta in zip(results["ids"], results["documents"], results["metadatas"]):
-            if meta and "chunk_index" in meta:
-                by_index[meta["chunk_index"]] = {
-                    "id": cid,
-                    "document": doc,
-                    "metadata": meta,
-                }
-        return by_index
-    except Exception as e:
-        logger.warning("Failed to fetch contiguous chunks for %s: %s", source, e)
+        chunks = store.by_source(source)
+    except Exception as error:
+        logger.warning("Failed to fetch contiguous chunks for %s: %s", source, error)
         return {}
+    return {chunk["metadata"]["chunk_index"]: chunk for chunk in chunks
+            if chunk["metadata"].get("chunk_index") is not None}
 
 
 def expand_dominant_documents(
     results: Sequence[Mapping[str, Any]],
-    chroma_manager: Any = None,
+    store: Any = None,
     min_chunks: int = RAG_DOCUMENT_EXPANSION_MIN_CHUNKS,
     max_chunks: int = RAG_DOCUMENT_EXPANSION_MAX_CHUNKS,
 ) -> list[dict[str, Any]]:
@@ -64,7 +53,7 @@ def expand_dominant_documents(
     are dropped: the top-k always fills up, so they are the least relevant ones, not evidence. A document of more
     than max_chunks chunks, or one that cannot be read, is left as is.
     """
-    if not results or chroma_manager is None:
+    if not results or store is None:
         return [dict(item) for item in results]
 
     def source_of(item: Mapping[str, Any]) -> Any:
@@ -74,7 +63,7 @@ def expand_dominant_documents(
     whole_documents = {}
     for source, count in counts.items():
         if source and count >= min_chunks:
-            available = fetch_source_chunks(chroma_manager, source)
+            available = fetch_source_chunks(store, source)
             if available and len(available) <= max_chunks:
                 whole_documents[source] = available
 
@@ -111,13 +100,13 @@ def _adjacent_indexes(meta: Mapping[str, Any], available: Mapping[int, Mapping[s
 
 def expand_contiguous_chunks(
     results: Sequence[Mapping[str, Any]],
-    chroma_manager: Any = None,
+    store: Any = None,
 ) -> list[dict[str, Any]]:
     """
     Ensure complete list and table retrieval: a chunk containing a list or a table brings its two neighbours,
     and a table is followed to its end, so that a table found by one of its chunks is returned whole.
     """
-    if not results or chroma_manager is None:
+    if not results or store is None:
         return [dict(item) for item in results]
 
     chunks_by_source: dict[str, dict[int, dict[str, Any]]] = {}
@@ -133,7 +122,7 @@ def expand_contiguous_chunks(
         if not source or meta.get("chunk_index") is None or not contains_list_or_table(item.get("document", "")):
             continue
         if source not in source_cache:
-            source_cache[source] = fetch_source_chunks(chroma_manager, source)
+            source_cache[source] = fetch_source_chunks(store, source)
         available = source_cache[source]
         for index in _adjacent_indexes(meta, available):
             chunks_by_source[source].setdefault(index, {**available[index], "is_contiguous_expansion": True})

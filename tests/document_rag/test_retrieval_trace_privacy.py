@@ -11,7 +11,7 @@ def test_retrieval_trace_logs_only_a_question_preview(monkeypatch, caplog):
     monkeypatch.setattr(
         search,
         "hybrid_search",
-        lambda **kwargs: [
+        lambda *args, **kwargs: [
             {
                 "id": "chunk-1",
                 "document": "A retrieved document paragraph.",
@@ -22,7 +22,7 @@ def test_retrieval_trace_logs_only_a_question_preview(monkeypatch, caplog):
     )
 
     with caplog.at_level(logging.INFO, logger="engine.document_rag.retrieval.search"):
-        search.retrieve(query, chroma_manager=object(), bm25_index=object(), top_k=1)
+        search.retrieve_passages(query, store=object(), top_k=1)
 
     trace = next(
         record.getMessage()

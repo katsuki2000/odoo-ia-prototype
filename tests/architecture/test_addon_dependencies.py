@@ -7,7 +7,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 ADDON = ROOT / "odoo_addons" / "miro_ai"
-PROVIDED_BY_ODOO = {"odoo"}
+PROVIDED_BY_ODOO = {"odoo", "psycopg2", "PIL", "requests"}
 
 
 def _manifest():

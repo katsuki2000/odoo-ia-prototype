@@ -16,7 +16,7 @@ from ...config.settings import (
 )
 from ...core.evidence import filter_disclosed_evidence, peek_turn_evidence
 from ...core.llm import invoke_llm
-from ...core.messages import LLM_UNAVAILABLE_ANSWER, NO_DATA_ANSWER, NO_READ_ANSWER
+from ...core.messages import LLM_UNAVAILABLE_ANSWER, NO_DATA_ANSWER, NO_READ_ANSWER, translated
 from ...core.schemas import AssistantResponse, QueryRoute, SourceReference
 from ...core.session.reasoning_trace_logger import ReasoningTraceLogger, finish_branch, new_trace_id
 from ...core.state import RAGState, standalone_of
@@ -173,18 +173,18 @@ def _build_response(question: str, result: ReactResult) -> tuple[AssistantRespon
     the model's answer is replaced by an explanation of the failure; without a failure it is kept. When the model
     itself could not be reached, a fixed message says so: it is neither an absence of data nor a refusal."""
     if result.llm_unavailable:
-        return AssistantResponse(answer=LLM_UNAVAILABLE_ANSWER, sources=[], confidence=ORM_CONFIDENCE_WITHOUT_DATA), 0
+        return AssistantResponse(answer=translated(LLM_UNAVAILABLE_ANSWER), sources=[], confidence=ORM_CONFIDENCE_WITHOUT_DATA), 0
     reads = [item for item in peek_turn_evidence() if item.scope.get("method") not in SCHEMA_METHODS]
     if not reads and any(not successful_tool_observation(item) for item in result.observations):
         explanation, extra_calls = explain_refusals(question, [str(item) for item in result.observations])
-        answer = explanation or NO_READ_ANSWER
+        answer = explanation or translated(NO_READ_ANSWER)
         return AssistantResponse(answer=answer, sources=[], confidence=ORM_CONFIDENCE_WITHOUT_DATA), extra_calls
     sources = [
         SourceReference(source="odoo://orm", doc_type="erp_data", title="Odoo ERP data", snippet=item.claim)
         for item in filter_disclosed_evidence(reads)
     ]
     confidence = ORM_CONFIDENCE_WITH_DATA if reads else ORM_CONFIDENCE_WITHOUT_DATA
-    return AssistantResponse(answer=result.answer or NO_DATA_ANSWER, sources=sources, confidence=confidence), 0
+    return AssistantResponse(answer=result.answer or translated(NO_DATA_ANSWER), sources=sources, confidence=confidence), 0
 
 
 def orm_agent_loop(state: RAGState) -> dict:

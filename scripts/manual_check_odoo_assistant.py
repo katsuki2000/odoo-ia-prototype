@@ -1,7 +1,7 @@
 """Manual end-to-end check of the MIRO AI addon through an Odoo web session.
 
 Run from the project root:
-    python -m scripts.manual_check_odoo_assistant --login <odoo login>
+    python scripts/manual_check_odoo_assistant.py --login <odoo login>
 
 Needs ODOO_DB in .env and the password of that login in ODOO_BENCH_PASSWORD.
 """
@@ -11,6 +11,9 @@ import time
 
 import requests
 
+import project_env
+
+project_env.setup()
 from engine.config.settings import ODOO_DB, ODOO_URL
 from evaluation.settings import ODOO_BENCH_PASSWORD
 

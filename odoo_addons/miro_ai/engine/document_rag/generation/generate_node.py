@@ -3,7 +3,7 @@
 import logging
 import time
 
-from ...core.messages import GENERATION_ERROR_ANSWER, NO_SOURCE_ANSWER
+from ...core.messages import GENERATION_ERROR_ANSWER, NO_SOURCE_ANSWER, translated
 from ...core.schemas import AssistantResponse, LLMResponse, QueryRoute
 from ...config import settings
 from ...core.state import RAGState
@@ -43,7 +43,7 @@ def generate(state: RAGState) -> dict:
     if not chunks:
         logger.info("Node [generate]: No chunks retrieved, falling back.")
         response = AssistantResponse(
-            answer=NO_SOURCE_ANSWER,
+            answer=translated(NO_SOURCE_ANSWER),
             sources=[],
             confidence=0.0,
         )
@@ -86,7 +86,7 @@ def generate(state: RAGState) -> dict:
         except Exception as e2:
             logger.error("Raw LLM Generation also failed: %s", e2)
             response = AssistantResponse(
-                answer=GENERATION_ERROR_ANSWER,
+                answer=translated(GENERATION_ERROR_ANSWER),
                 sources=[],
                 confidence=0.0,
             )

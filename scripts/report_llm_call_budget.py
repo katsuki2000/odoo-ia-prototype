@@ -2,11 +2,11 @@
 
 import argparse
 import statistics
-import sys
 from pathlib import Path
 
-project_root = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(project_root))
+import project_env
+
+PROJECT_ROOT = project_env.setup()
 
 from engine.config.settings import REACT_RECURSION_LIMIT
 from engine.core.session.reasoning_trace_logger import ReasoningTraceLogger
@@ -156,7 +156,7 @@ def main():
     report = build_budget_report(log_filepath=log_filepath)
     print(report)
 
-    out_path = project_root / "captures" / "llm_call_budget.md"
+    out_path = PROJECT_ROOT / "captures" / "llm_call_budget.md"
     out_path.parent.mkdir(exist_ok=True)
     out_path.write_text(report, encoding="utf-8")
     print(f"\nSaved report to: {out_path}")

@@ -6,11 +6,11 @@ the Odoo ORM, and returns an OrmToolResult (Observation + Evidence + text).
 from __future__ import annotations
 
 import difflib
-import unicodedata
 from datetime import datetime, timezone
 from typing import Any, Callable, Optional
 
 from ...core.evidence import EvidenceSourceType, make_evidence
+from ...core.text import fold
 from ..connector.odoo_connector import FIELD_ATTRIBUTES, OdooConnector, OdooConnectorError
 from ..runtime.discovery import is_undescribed, mark_described, require_described
 from ..runtime.errors import OrmRuntimeError
@@ -36,11 +36,6 @@ TO_MANY_TYPES = frozenset({"many2many", "one2many"})
 _connector: Optional[OdooConnector] = None
 _FIELD_CACHE_MAX = 2048
 _field_cache: dict[tuple[int, str, str], Optional[dict]] = {}
-
-
-def _fold(text: str) -> str:
-    """Case- and accent-insensitive form of a text, so a keyword matches a label however it is accented."""
-    return "".join(char for char in unicodedata.normalize("NFKD", text.casefold()) if not unicodedata.combining(char))
 
 
 def _get_connector() -> OdooConnector:
@@ -532,13 +527,13 @@ def orm_name_search(
 def orm_list_models(query: str) -> OrmToolResult:
     if not isinstance(query, str) or not query.strip():
         raise OrmRuntimeError("query must be a keyword of the model name or label")
-    words = _fold(query).split()
+    words = fold(query).split()
     uid = require_execution_uid()
     rows = _run_validated(lambda: _get_connector().available_models(uid))
     matches = sorted(
         (row["model"], row["display_name"])
         for row in rows
-        if all(word in _fold(f"{row['model']} {row['display_name']}") for word in words)
+        if all(word in fold(f"{row['model']} {row['display_name']}") for word in words)
     )
     namespaces = {
         model.split(".", 1)[0]

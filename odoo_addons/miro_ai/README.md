@@ -1,32 +1,38 @@
-## 1. Objectif
+## 1. Purpose
 
-MIRO AI est un assistant privé qui aide les utilisateurs métier à consulter les données auxquelles ils ont accès. Les réponses doivent être vérifiables.
+MIRO AI is a private assistant that helps business users consult the data they have access to. Its answers must be verifiable.
 
-Il distingue deux modes :
-- **Selon le système Odoo** : investiguer les données runtime de l'instance.
-- **D'après les documents** : chercher dans les documents internes et répondre à partir des passages retrouvés.
+It has two modes, and the user picks one in the interface:
+- **From the Odoo system**: investigate the live data of the instance.
+- **From the documents**: search the internal documents and answer from the passages found.
 
-L'utilisateur peut choisir le mode dans l'interface. il n'a qu'un seul choix
+## 2. Functional scope
 
-## 2. Périmètre fonctionnel
+### 2.1 ERP data
 
-### 2.1 Données ERP
+Questions about current values (status, number, list or aggregation) use the read-only ORM tools. Creating, changing and deleting records is out of scope.
 
-Les questions portant sur des valeurs actuelles — statut, nombre, liste ou agrégation — doivent utiliser les outils ORM existants en lecture seule. Les opérations de création, modification et suppression sont hors périmètre du PoC.
+Business data is read under the authenticated identity of the requester. Identity and permissions never come from the LLM.
 
-La lecture d'une donnée métier s'effectue sous l'identité authentifiée du demandeur. L'identité et les permissions ne proviennent jamais du LLM. 
+### 2.2 Internal documents
 
-### 2.2 Documentation interne
+The documentary mode searches the documents synchronized from the approved Google Drive folders. An answer must rest on the passages found.
 
-La branche documentaire utilise drive . Une réponse doit être fondée sur les passages récupérés.
+### 2.3 Languages
 
+The code, the prompts and the fixed texts are written in English; Odoo translates them (`i18n/*.po`). Every answer is written in the language of the requester's Odoo account, whatever the language of the question or of the documents:
+- the prompts tell the model the locale of the user (for example `fr_FR`), never a language guessed from the question;
+- Odoo data is read with that language in the context, so names, labels and selection values come back as the user sees them in Odoo;
+- the fixed answers of the engine (no source, no data, model unreachable, out of scope...), the sources line and the verification notice are translated by Odoo: `engine/core/messages.py` marks them with `_lt`, so the translation export of Odoo collects them with the rest of the module.
+
+To add a language, translate `i18n/miro_ai.pot` into `i18n/<language>.po`. Prompts tuned on `gemma4:26b` were written in French before this rule: replay the benchmarks after a prompt change.
 
 ## Prerequisites
 
 | Dependency | Version | Notes |
 |---|---|---|
 | **Python** | 3.11+ | Tested on Python 3.11.2 and 3.13.5 (Linux) |
-| **PostgreSQL** | 14+ | Database server for Odoo |
+| **PostgreSQL** | 14+ with **pgvector** | Database server for Odoo; the extension `vector` holds the document index (Step 5) |
 | **Odoo 17 Community** | 17.0 | Source install at `~/odoo-17.0` |
 | **Git** | any | Version control |
 | **OS** | Linux | Debian/Ubuntu recommended |
@@ -35,7 +41,7 @@ La branche documentaire utilise drive . Une réponse doit être fondée sur les 
 
 Inference uses OpenAI-compatible endpoints, by default private ones (Ollama or vLLM on the AWS instance or reachable from it). There is no automatic fallback to a cloud provider.
 
-An administrator can point the answers at any OpenAI-compatible endpoint (vLLM, a hosted provider) in *MIRO AI > Settings*: *Answer model endpoint* (base URL with its path, for example `https://api.example.com/v1`) and *Answer model*. Its API key is the masked *Answer model API key* field (stored in the database, so it is in the backups: use a key limited to this usage), else the `LLM_API_KEY` variable of the Odoo server. Embeddings always stay on the *Inference server* (changing the embedding model requires re-indexing). With a hosted provider, the questions and the data read by the assistant leave the instance. The prompts and the tool calling are tuned on `gemma4:26b`: another model must be checked with the benchmarks before use.
+An administrator can point the answers at any OpenAI-compatible endpoint (vLLM, a hosted provider) in *MIRO AI > Settings*: *Answer model endpoint* (base URL with its path, for example `https://api.example.com/v1`) and *Answer model*. Its API key is the masked *Answer model API key* field (stored in the database, so it is in the backups: use a key limited to this usage), else the `LLM_API_KEY` variable of the Odoo server. Embeddings always stay on the *Inference server* (after a change of embedding model, the next synchronization re-indexes the documents). With a hosted provider, the questions and the data read by the assistant leave the instance. The prompts and the tool calling are tuned on `gemma4:26b`: another model must be checked with the benchmarks before use.
 
 
 ## Complete Setup Guide (New Machine)
@@ -75,7 +81,7 @@ Copy the example configuration or create your `.env`:
 cp .env.example .env
 ```
 
-The `.env` holds **secrets, service addresses, and paths that vary by machine or deployment** (for example, the Odoo installation and addon locations). Application behavior, model choices, thresholds, and limits remain constants in `engine/config/settings.py`.
+The `.env` is read only outside Odoo, by the tests (`conftest.py`) and the scripts (`scripts/project_env.py`). It holds **secrets, service addresses, and paths that vary by machine or deployment** (for example, the database the scripts read: `ODOO_DB`, with `PGHOST`, `PGUSER` and `PGPASSWORD`). Application behavior, model choices, thresholds, and limits remain constants in `engine/config/settings.py`.
 
 **Inference server (Ollama / vLLM)**: there is no implicit server. In Odoo, set its address in *MIRO AI > Settings > Inference server* (an empty address makes the assistant refuse to start the LLM client). Scripts and benchmarks run outside Odoo read it from `.env`:
 ```dotenv
@@ -84,17 +90,18 @@ OLLAMA_HOST=http://<aws-instance-address>:11434
 
 ### Step 4 : Install the Python dependencies
 
-Odoo and the addon share one virtual environment. Where both pin the same package, the addon's version wins, so those seven pins are removed from Odoo's list:
+Odoo and the addon share one virtual environment. The addon lists only what Odoo does not provide: the packages Odoo already pins (Pillow, requests, urllib3, psycopg2...) keep the versions Odoo is tested with.
 
 ```bash
 cd ~/odoo-17.0
 python3 -m venv .venv
 source .venv/bin/activate
 pip install --upgrade pip
-grep -viE '^(idna|jinja2|markupsafe|pillow|python-dateutil|requests|urllib3)\b' requirements.txt > /tmp/odoo_requirements.txt
-pip install -r /tmp/odoo_requirements.txt -r ~/odoo-ia-prototype/odoo_addons/miro_ai/requirements.txt
+pip install -r requirements.txt -r ~/odoo-ia-prototype/odoo_addons/miro_ai/requirements.txt
 pip check
 ```
+
+An existing virtual environment that holds the newer versions the addon used to pin goes back to those of Odoo with the same `pip install` command.
 
 The addon also needs the `tesseract` and `pdftoppm` programs (OCR of scanned PDFs). Odoo refuses to install the module when a dependency is missing:
 
@@ -112,6 +119,18 @@ sudo -u postgres psql -c "ALTER USER odoo WITH PASSWORD 'odoo';"
 # Create the database
 sudo -u postgres createdb -O odoo odoo-dev
 ```
+
+The document passages and their vectors are stored in the Odoo database with the pgvector extension. Debian 12 and Ubuntu 22.04 do not ship it: install it from the official PostgreSQL repository (the package is `postgresql-<version>-pgvector`, here for PostgreSQL 15), then hold the generic `postgresql` package so that an upgrade does not add a newer PostgreSQL server:
+
+```bash
+sudo apt install -y postgresql-common
+sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh
+sudo apt install postgresql-15-pgvector
+sudo apt-mark manual postgresql-15 postgresql-client-15
+sudo apt-mark hold postgresql
+```
+
+The module enables the extension when it is installed. If the Odoo database role is not a superuser, a superuser runs `CREATE EXTENSION vector;` in the database first. A hosted PostgreSQL must offer the extension `vector`.
 
 ### Step 6 : Configure Odoo (`odoo.conf`)
 
@@ -132,9 +151,8 @@ limit_time_real_cron = 3600
 
 - The questions are answered by the scheduled action *MIRO AI: answer the questions*, in a cron worker, never in the HTTP workers: each question is recorded, wakes that action, and the browser polls the answer from the database. Keep `max_cron_threads` at 1 or more (default 2). One copy of the action answers one question at a time; to answer several at once, duplicate the action and raise `max_cron_threads` by as many, so the other scheduled actions (Drive synchronization, mail queue) keep a thread.
 - A question is marked running before it is answered: if its cron worker is stopped, that question is reported as too slow to its user and never answered twice.
-- With `workers = 0` the vector index can be a local folder. With `workers > 0`, set the *Vector store server* in *MIRO AI > Settings*: the cron workers and the HTTP workers are separate processes that must read the same index.
+- The document index is in the Odoo database: every worker reads the same one, with `workers = 0` or more.
 - `limit_time_real_cron` bounds one pass of a scheduled action: the Drive synchronization and the answer to one question. Without it, Odoo applies `limit_time_real` (120 s), which can stop a long first indexing or a slow answer; keep it above the *Maximum response time* of the settings.
-- Use one database per instance: the vector index and the conversations are not separated by database.
 
 ### Step 7 : Verify the custom Odoo modules
 
@@ -156,7 +174,7 @@ python3 odoo-bin -c odoo.conf -d odoo-dev -i maintenance --stop-after-init
 ```
 
 
-### Step 9 : Synchronize the documents into the vector store (ChromaDB)
+### Step 9 : Synchronize the documents into the document index
 
 The documents live in the approved Google Drive folders (subfolders included; PDF, markdown, text and docx files, Google Docs are exported to docx). The scheduled action *MIRO AI: synchronize the Google Drive documents* synchronizes them every 5 minutes: new and changed files are added, and the chunks of files that left the approved folders are removed. In *MIRO AI > Settings*, enter the folder IDs and check *Readable by all assistant users*; also enter the absolute path of the read-only credentials file (it stays on the server; its content is never stored in the database). Without them the documentation mode has no source. See [Google Drive Corpus](#google-drive-corpus).
 
@@ -164,18 +182,13 @@ The documents live in the approved Google Drive folders (subfolders included; PD
 
 ## Production Environment
 
-A copied addon no longer finds the `.env` of this repository: what varies per deployment is entered in *MIRO AI > Settings* (inference server address, Drive folder IDs and approval, path of the Google credentials file, reasoning trace).
+Inside Odoo the addon reads no `.env` file: what varies per deployment is entered in *MIRO AI > Settings* (inference server address, answer model, Drive folder IDs and approval, path of the Google credentials file, reasoning trace); `LLM_API_KEY` and `GOOGLE_APPLICATION_CREDENTIALS` can come from the environment of the Odoo service when the settings leave them empty.
 
 Keep the Google credentials file outside the repository and the addon. Only root and the Odoo user should read it.
 
 The reasoning trace is off by default: when an administrator turns it on, it writes question previews, tool arguments and excerpts of the data read, one file per day in `reasoning_trace/`, and the daily cleanup deletes the files older than the *Log retention*, like the history.
 
-The addon never writes inside its own folder. The ChromaDB index, the ingestion log and the reasoning trace go to `$XDG_DATA_HOME/miro_ai` (`~/.local/share/miro_ai`), which the Odoo user must be able to write. To move the ChromaDB index, give the Odoo service `CHROMA_PATH`, for instance with systemd:
-
-```ini
-# in the [Service] section of the Odoo unit
-Environment=CHROMA_PATH=/var/lib/miro_ai/chroma_db
-```
+The document passages are in the Odoo database (model `miro.ai.document.chunk`), so they are in its backups. The addon never writes inside its own folder: the ingestion log and the reasoning trace go to `$XDG_DATA_HOME/miro_ai` (`~/.local/share/miro_ai`), which the Odoo user must be able to write.
 
 ---
 
@@ -187,34 +200,35 @@ source .venv/bin/activate
 python odoo-bin -c odoo.conf
 ```
 
-Odoo is available at **http://localhost:8069**. There is no other service to start.
+Odoo is available at **http://localhost:8069**. Besides PostgreSQL and the inference server, there is no other service to start.
 
 ### Using the Odoo Interface
 
 1. Open **http://localhost:8069** in your browser.
 2. Click the **MIRO AI** button (purple badge) in the top-right navbar (Systray).
-3. The AI assistant drawer opens, automatically contextualized to the current model and record.
+3. The AI assistant drawer opens; choose the source: the Odoo data or the documents. Questions run in the company active in the web client.
 4. Ask your questions in natural language.
-5. In both modes, the paperclip attaches a PDF, DOCX, TXT or MD file (or a PNG, JPG or WEBP image; 5 MB at most, 3 per conversation, first 12 000 characters read; the first 5 pages of a scanned PDF are read by OCR and images are sent as they are to the vision model) to the current conversation only: it leaves with the next message (shown above it) and stays available for the follow-up questions; it is not indexed and disappears when Odoo restarts. The user's files are shown to the model apart from the knowledge base and the Odoo data, and are never presented as company rules.
+5. In both modes, the paperclip attaches a PDF, DOCX, TXT or MD file (or a PNG, JPG or WEBP image; 5 MB at most, 3 per conversation, first 12 000 characters read; the first 5 pages of a scanned PDF are read by OCR and images are sent as they are to the vision model) to the current conversation only: it leaves with the next message (shown above it) and stays available for the follow-up questions; it is not indexed, only its user can read it, and it is deleted with the conversation after the *Log retention*. The user's files are shown to the model apart from the knowledge base and the Odoo data, and are never presented as company rules.
 
 ---
 
 ## Running Tests
 
-The tests run in the same virtual environment as Odoo:
+`pytest`, the scripts and the benchmarks run in a virtual environment of their own, at the root of this repository: the evaluation tools (ragas and its dependencies) need newer versions of Pillow, requests, urllib3, idna and Jinja2 than Odoo 17 pins, and they must not replace those of the Odoo environment.
 
 ```bash
-source ~/odoo-17.0/.venv/bin/activate
 cd ~/odoo-ia-prototype
-pip install -r requirements-test.txt
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r odoo_addons/miro_ai/requirements.txt -r requirements-test.txt
 pytest tests -m "not integration"
 ```
 
-`pytest` runs the engine and the addon with a stubbed Odoo. The tests of the addon inside a real Odoo (access rules, answer cron, ORM connector, HTTP routes) run on a disposable database:
+`pytest` runs the engine and the addon with a stubbed Odoo. The tests of the addon inside a real Odoo (access rules, answer cron and its languages, ORM connector, passage store on pgvector, HTTP routes) run in the Odoo environment, on a disposable database; `--logfile=` prints the result in the terminal when `odoo.conf` sets a log file:
 
 ```bash
 cd ~/odoo-17.0
-python odoo-bin -c odoo.conf -d miro_ai_test -i miro_ai --test-enable --test-tags /miro_ai --stop-after-init --http-port 8099
+python odoo-bin -c odoo.conf -d miro_ai_test -i miro_ai --test-enable --test-tags /miro_ai --stop-after-init --http-port 8099 --logfile=
 ```
 
 ---
@@ -227,7 +241,7 @@ odoo-ia-prototype/
 │   ├── settings.py                 #   Settings read by benchmarks and scripts only
 │   └── data/                       #   Question banks (JSON)
 ├── odoo_addons/miro_ai/            # Odoo 17 module
-│   ├── __manifest__.py             #   Module manifest (v17.0.1.0.4)
+│   ├── __manifest__.py             #   Module manifest
 │   ├── requirements.txt            #   Python dependencies of the engine (checked against the manifest by a test)
 │   ├── engine/                     #   AI engine, relative imports only (importable as `engine` outside Odoo)
 │   │   ├── config/                         # Deployment settings and constants
@@ -249,10 +263,13 @@ odoo-ia-prototype/
 │   │   │   ├── session/                    #   Reasoning traces
 │   │   │   ├── evidence.py                 #   Observation evidence collection
 │   │   │   ├── llm.py                      #   LLM client factory
+│   │   │   ├── messages.py                 #   Fixed texts translated by Odoo, language of the answer
+│   │   │   ├── markdown_format.py          #   Text format of the answers
+│   │   │   ├── text.py                     #   Case- and accent-free comparison form
 │   │   │   ├── schemas.py                  #   Core data schemas
 │   │   │   └── state.py                    #   Graph state definition
 │   │   ├── document_rag/                   # Documentary RAG pipeline
-│   │   │   ├── attachments/                #   Files attached to a conversation (upload, reading, ephemeral store)
+│   │   │   ├── attachments/                #   Files attached to a conversation (upload, reading, OCR, images)
 │   │   │   ├── ingestion/                  #   Document loading and chunking
 │   │   │   │   ├── pdf_loader.py           #     PDF loading with OCR fallback
 │   │   │   │   ├── document_loader.py      #     Multi-format loader dispatcher
@@ -264,17 +281,14 @@ odoo-ia-prototype/
 │   │   │   │   ├── google_drive_sync.py    #     Full Drive sync logic
 │   │   │   │   ├── google_drive_job.py     #     One pass of the scheduled synchronization
 │   │   │   │   └── logging_utils.py        #     Ingestion logging
-│   │   │   ├── vectorstore/                #   Vector store management
-│   │   │   │   ├── chroma_manager.py       #     ChromaDB collection management
-│   │   │   │   ├── chroma_helpers.py       #     Chroma utility functions
+│   │   │   ├── vectorstore/                #   Passage store
+│   │   │   │   ├── chunk_store.py          #     Passages in PostgreSQL: pgvector and full-text search
 │   │   │   │   └── embedding_functions.py  #     Ollama embedding wrapper
 │   │   │   ├── retrieval/                  #   Search and ranking
-│   │   │   │   ├── search.py               #     Main search orchestration
-│   │   │   │   ├── search_hybrid.py        #     Hybrid vector + BM25 search
+│   │   │   │   ├── search.py               #     Hybrid search and its completion
 │   │   │   │   ├── search_contiguous.py    #     Contiguous chunk expansion
 │   │   │   │   ├── search_ranking.py       #     Result ranking (RRF)
-│   │   │   │   ├── bm25_index.py           #     BM25 lexical index
-│   │   │   │   └── drive_guard.py          #     Drive availability guard
+│   │   │   │   └── lexical.py              #     Terms of the full-text search
 │   │   │   └── generation/                 #   LLM answer generation
 │   │   │       ├── generate_node.py        #     LangGraph documentary node
 │   │   │       ├── generate_helpers.py     #     Source aliasing, confidence, verification
@@ -291,22 +305,24 @@ odoo-ia-prototype/
 │   │       │   └── types.py                #     Type definitions
 │   │       ├── tools/                      #   Typed read-only ORM tools
 │   │       │   ├── read_tools.py           #     ORM read operations
-│   │       │   └── langchain_tools.py      #     LangChain tool wrappers
+│   │       │   ├── langchain_tools.py      #     LangChain tool wrappers
+│   │       │   └── verify_link.py          #     "Check in Odoo" link built from the data read
 │   │       └── agent/                      #   ERP agent
 │   │           ├── orm_agent_node.py       #     LangGraph ORM agent node
 │   │           ├── orm_agent_helpers.py    #     Agent utilities (plan, synthesis)
 │   │           └── prompts.py              #     ERP system prompts
-│   ├── controllers/                #   HTTP controllers of the assistant
-│   ├── models/                     #   Odoo models (log, settings, Drive synchronization)
-│   ├── data/                       #   Scheduled action
+│   ├── controllers/                #   HTTP routes: ask, poll, attach, history
+│   ├── models/                     #   Odoo models (history and answer cron, settings, attachments, passages, Drive sync)
+│   ├── data/                       #   Scheduled actions (answers, Drive synchronization)
 │   ├── migrations/                 #   Upgrade scripts
 │   ├── views/                      #   XML views and menus
 │   ├── security/                   #   Access rules (CSV + record rules)
 │   ├── static/src/                 #   Frontend (JS, CSS, XML templates)
-│   └── i18n/                       #   Translations (fr.po)
-├── scripts/                        # Evaluation and utility scripts
-├── tests/                          # Unit, integration and evaluation tests
-│   ├── core/                       #   Graph, verification, LLM, sessions
+│   ├── tests/                      #   Tests run inside Odoo (access, answer cron, connector, passages, routes)
+│   └── i18n/                       #   Translations (miro_ai.pot, fr.po)
+├── scripts/                        # Evaluation and utility scripts (project_env.py: engine path and .env)
+├── tests/                          # Tests of the engine and the addon outside Odoo (pytest)
+│   ├── core/                       #   Graph, verification, LLM, languages, traces
 │   ├── config/                     #   Settings
 │   ├── document_rag/               #   Documentary RAG
 │   ├── erp_data/                   #   ERP agent, connector, runtime
@@ -314,7 +330,6 @@ odoo-ia-prototype/
 │   ├── miro_ai/                    #   Odoo addon
 │   └── architecture/               #   Import layer rules
 ├── todo/                           # Project documentation
-│   ├── architecture.md             #   Target architecture
 │   ├── rules.md                    #   Development rules
 │   └── contexte.txt                #   Work log
 ├── .github/workflows/ci.yml        # CI pipeline
@@ -330,7 +345,7 @@ The system mode runs one agent loop over the typed, read-only ORM tools (`fields
 
 ### Settings (`engine/config/settings.py`)
 
-`engine/config/` reads from the environment (`.env` or the shell) only what varies per machine or deployment: secrets, addresses of the LLM server and the Odoo instance, and locations of the Odoo installation (each with a portable default), listed below. Application behavior, model choices, thresholds, limits, and other stable settings are constants in `engine/config/settings.py` or `engine/config/google_drive.py`; paths to external installations may be configured per machine.
+`engine/config/` reads from the environment (the shell or the Odoo service, plus `.env` for the tests and scripts) only what varies per machine or deployment: secrets, addresses of the LLM server and the Odoo instance, and locations of the Odoo installation (each with a portable default), listed below. Application behavior, model choices, thresholds, limits, and other stable settings are constants in `engine/config/settings.py` or `engine/config/google_drive.py`; paths to external installations may be configured per machine.
 
 | Variable | Required | Default | Description |
 |---|---|---|---|
@@ -340,7 +355,8 @@ The system mode runs one agent loop over the typed, read-only ORM tools (`fields
 | `ODOO_URL` | Benchmarks and manual checks only | `http://localhost:8069` | Address of the instance they target |
 | `ODOO_DB` | Benchmarks and scripts only | none | Database they target; a user request always uses its own database |
 | `ODOO_BENCH_PASSWORD` | Benchmarks and manual checks only | none | Password of the Odoo user the model benchmark and `scripts/manual_check_odoo_assistant.py` sign in as |
-| `CHROMA_PATH` | No | `$XDG_DATA_HOME/miro_ai/chroma_db` (`~/.local/share/miro_ai/chroma_db`) | ChromaDB index folder, outside the repository; rebuilt by the Drive synchronization |
+| `PGHOST`, `PGUSER`, `PGPASSWORD` | Scripts and benchmarks only | libpq defaults | Connection to the database `ODOO_DB` that holds the document passages, outside Odoo |
+| `REASONING_TRACE_ENABLED` | No | `false` | Reasoning trace of the scripts run outside Odoo; inside Odoo the switch is in *MIRO AI > Settings* |
 | `GOOGLE_APPLICATION_CREDENTIALS` | No | none | Fallback of the *Google credentials file* setting: read by the Google client library when that setting is empty |
 
 ---
@@ -351,7 +367,7 @@ The system mode runs one agent loop over the typed, read-only ORM tools (`fields
 |---|---|---|
 | The assistant is temporarily unavailable | The inference server is not running or reachable | Start it or check the address in *MIRO AI > Settings*; the Odoo log has the cause |
 | The module cannot be installed (missing dependency) | A Python package, `tesseract` or `pdftoppm` is missing | Follow Step 4 |
-| `InvalidDimensionException` in ChromaDB | Switched embedding model without re-indexing | Stop Odoo, run `rm -rf "${CHROMA_PATH:-$HOME/.local/share/miro_ai/chroma_db}"`, restart: the synchronization rebuilds the index |
+| Installing or updating the module fails on the extension `vector` | pgvector is missing on the PostgreSQL server, or the Odoo role may not create it | Install pgvector (Step 5), then run `CREATE EXTENSION vector;` in the database as a superuser |
 | MIRO AI button not visible in Odoo | Module not loaded or browser cache | Run `python odoo-bin -c odoo.conf -d odoo-dev -u miro_ai --stop-after-init` and refresh with Ctrl+F5 |
 | A document added to Google Drive is not found | The next synchronization has not run yet or the Drive settings or credentials are missing | Wait, or run the scheduled action manually, and check the Odoo log |
 | Odoo restarts during the first indexing | A cron pass exceeded the time limit | Raise `limit_time_real_cron` (Step 6) |
@@ -361,7 +377,7 @@ The system mode runs one agent loop over the typed, read-only ORM tools (`fields
 
 ## Google Drive Corpus
 
-For initial setup, see [Step 9](#step-9--synchronize-the-documents-into-the-vector-store-chromadb).
+For initial setup, see [Step 9](#step-9--synchronize-the-documents-into-the-document-index).
 
 ### Authentication
 
@@ -373,17 +389,17 @@ Never commit credential JSON, index it as a document, or paste keys into chat.
 
 Each cycle uses a **full paginated folder inventory**, not Drive Changes or a persistent cursor. File revisions avoid unnecessary downloads. Inventory limits or incomplete listings abort before removal. Timeouts, generic 403/quota errors and other ambiguous failures do not imply deletion.
 
-After a complete inventory, Drive chunks for files absent from the selected corpus, unsupported files, or files explicitly marked non-downloadable are deactivated before physical deletion. Ingestion of current readable files reuses the original loaders and adds replacement chunks before deleting old ones.
+After a complete inventory, the passages of files absent from the selected corpus, unsupported files, or files explicitly marked non-downloadable are deleted. Ingestion of current readable files reuses the original loaders; the new passages of a document and the deletion of its old ones are written together or not at all, and each indexed document is committed, so a long first indexing keeps its progress. A change of embedding model or chunking re-indexes every document.
 
-If a configured root folder returns 404, the entire Drive corpus of that collection is deactivated and purged. Generic 403 errors pause synchronization without purging. A download error occurring after inventory does not revoke an existing indexed copy.
+If a configured root folder returns 404, the entire Drive corpus is purged. Generic 403 errors pause synchronization without purging. A download error occurring after inventory does not revoke an existing indexed copy.
 
-The retrieval pipeline checks current chunk IDs and the `drive_active` flag for vector/lexical candidates. Stale BM25 entries for removed/deactivated Drive chunks are excluded. The shared lexical (BM25) index compares its chunk IDs with ChromaDB on each retrieval and rebuilds itself when they differ, so lexical search follows the index.
+Vector and full-text search read the same table in the same transaction: a deleted passage is never returned.
 
 This is periodic shared-corpus reconciliation, not instantaneous revocation or an end-user permission check. Already generated answers and requests in flight are not erased by chunk removal. Do not use a private/dynamically restricted corpus with this shared-reader model.
 
 ### Manual synchronization
 
-In developer mode, open *Settings > Technical > Scheduled Actions*, then *Run Manually* on *MIRO AI: synchronize the Google Drive documents*. A lock in the Chroma directory excludes a second synchronization.
+In developer mode, open *Settings > Technical > Scheduled Actions*, then *Run Manually* on *MIRO AI: synchronize the Google Drive documents*. Odoo never runs a scheduled action twice at the same time.
 
 ### Supported formats
 
@@ -391,6 +407,6 @@ PDF, TXT, Markdown and DOCX reuse existing loaders. Google Docs export as DOCX. 
 
 ### Safety notes
 
-- One approved shared Drive corpus per target RAG collection; no mapping between Google accounts and Odoo users is required.
-- Keep one Drive corpus per collection; use separate storage/collections for distinct audiences or tenants. Changing the folder set authorizes reconciliation against the new set, including removal of old out-of-scope chunks.
+- One approved shared Drive corpus per Odoo database, readable by every assistant user; no mapping between Google accounts and Odoo users is required.
+- Use separate Odoo databases for distinct audiences or tenants. Changing the folder set authorizes reconciliation against the new set, including removal of old out-of-scope passages.
 - Request timeout, size limits, file-count limits and sync interval are constants of `engine/config/google_drive.py`.

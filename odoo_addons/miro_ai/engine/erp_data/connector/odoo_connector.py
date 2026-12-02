@@ -7,6 +7,7 @@ import time
 from datetime import date, datetime
 
 from ...config import settings
+from ...core.messages import user_language
 from .odoo_context import odoo_company_id_ctx, odoo_company_ids_ctx, odoo_db_ctx
 
 logger = logging.getLogger(__name__)
@@ -86,12 +87,16 @@ class OdooConnector:
             raise OdooConnectorError(f"Model {model} is not allowed by ODOO_ALLOWED_MODELS.")
 
     def _session_orm_context(self) -> dict:
-        """Odoo 17 takes the first allowed company as the active one."""
+        """Companies of the requester (Odoo 17 takes the first allowed one as active) and their language, so that
+        names, labels and selection values are read as the requester sees them."""
         company_id = odoo_company_id_ctx.get()
         ids = [int(x) for x in odoo_company_ids_ctx.get() or []]
         if company_id is not None:
             ids = [int(company_id)] + [x for x in ids if x != int(company_id)]
-        return {"allowed_company_ids": ids} if ids else {}
+        context = {"allowed_company_ids": ids} if ids else {}
+        if language := user_language():
+            context["lang"] = language
+        return context
 
     def _execute_kw(
         self, uid: int, model: str, method: str, args: list, kwargs: dict | None = None, check_model: bool = True,

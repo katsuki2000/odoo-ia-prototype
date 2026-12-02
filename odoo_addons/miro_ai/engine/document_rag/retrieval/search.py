@@ -1,91 +1,56 @@
-"""Hybrid document retrieval with current Drive chunk availability checks."""
+"""Hybrid document retrieval: pgvector neighbours and full-text matches fused by rank, then completed."""
 
 from __future__ import annotations
 
 import json
 import logging
 from typing import Any
-from ...config.runtime import chroma_url
+
 from ...config.settings import (
-    CHROMA_URL,
     QUESTION_PREVIEW_CHARS,
-    RAG_BM25_WEIGHT,
+    RAG_LEXICAL_WEIGHT,
     RAG_RELEVANCE_THRESHOLD,
     RAG_VECTOR_WEIGHT,
     VECTOR_SIMILARITY_FLOOR,
 )
-from .bm25_index import _STOP_WORDS, _tokenize, BM25Index, bm25_search
-from ..vectorstore.chroma_manager import ChromaManager
-from .search_hybrid import hybrid_search, vector_search
-from .search_ranking import reciprocal_rank_fusion, select_top
+from ..vectorstore.chunk_store import ChunkStore, current_store
 from .search_contiguous import expand_contiguous_chunks, expand_dominant_documents
-from .drive_guard import filter_current_drive_chunks
+from .search_ranking import reciprocal_rank_fusion, select_top
 
 logger = logging.getLogger(__name__)
+CANDIDATES_PER_RESULT = 20
+MIN_CANDIDATES = 100
 
 
-def retrieve(query: str, top_k: int = 5, chroma_manager: ChromaManager | list[ChromaManager] | None = None,
-             bm25_index: BM25Index | None = None, vector_weight: float = RAG_VECTOR_WEIGHT,
-             bm25_weight: float = RAG_BM25_WEIGHT, relevance_threshold: float = RAG_RELEVANCE_THRESHOLD, min_similarity: float = VECTOR_SIMILARITY_FLOOR,
-             where: dict[str, Any] | None = None) -> list[dict[str, Any]]:
-    if chroma_manager is None:
-        chroma_manager = ChromaManager()
-    if bm25_index is None:
-        bm25_index = BM25Index()
-        bm25_index.build_from_chroma(chroma_manager)
-    candidate_count = top_k * 20
-    fused_results = hybrid_search(chroma_manager=chroma_manager, bm25_index=bm25_index, query=query,
-                                   top_k=max(100, candidate_count), vector_weight=vector_weight, bm25_weight=bm25_weight,
-                                   relevance_threshold=relevance_threshold, min_similarity=min_similarity, where=where)
-    fused_results = filter_current_drive_chunks(fused_results, chroma_manager)
-    if not fused_results:
+def hybrid_search(store: ChunkStore, query: str, top_k: int, vector_weight: float = RAG_VECTOR_WEIGHT,
+                  lexical_weight: float = RAG_LEXICAL_WEIGHT, relevance_threshold: float = RAG_RELEVANCE_THRESHOLD,
+                  min_similarity: float = VECTOR_SIMILARITY_FLOOR) -> list[dict[str, Any]]:
+    vector_results = store.vector_search(query, top_k, min_similarity)
+    lexical_results = store.lexical_search(query, top_k)
+    logger.info('Hybrid search: %d vector results, %d full-text results', len(vector_results), len(lexical_results))
+    return reciprocal_rank_fusion(vector_results, lexical_results, vector_weight=vector_weight,
+                                  lexical_weight=lexical_weight, relevance_threshold=relevance_threshold)
+
+
+def _trace(query: str, fused: list[dict[str, Any]], final: list[dict[str, Any]]) -> None:
+    def summary(item):
+        metadata = item.get('metadata') or {}
+        return {'id': item.get('id'), 'score': item.get('rrf_score', item.get('score')),
+                'source': metadata.get('source', 'unknown'), 'type': metadata.get('type', 'unknown')}
+
+    logger.info(json.dumps({'event': 'retrieval_trace', 'question': query[:QUESTION_PREVIEW_CHARS],
+                            'fused_count': len(fused), 'final_count': len(final),
+                            'results': [{'rank': rank, **summary(item)} for rank, item in enumerate(final, 1)]},
+                           default=str))
+
+
+def retrieve_passages(query: str, top_k: int = 5, store: ChunkStore | None = None, **search_options) -> list[dict[str, Any]]:
+    """The passages answering the query: the best fused ones, then whole dominant documents, lists and tables."""
+    store = store or current_store()
+    fused = hybrid_search(store, query, max(MIN_CANDIDATES, top_k * CANDIDATES_PER_RESULT), **search_options)
+    if not fused:
         logger.warning('No results after hybrid search for query: %s', query[:QUESTION_PREVIEW_CHARS])
         return []
-    final_results = expand_dominant_documents(select_top(fused_results, top_k), chroma_manager=chroma_manager)
-    final_results = expand_contiguous_chunks(final_results, chroma_manager=chroma_manager)
-    final_results = filter_current_drive_chunks(final_results, chroma_manager)
-    logger.info("Retrieval complete: %d results for query '%s'", len(final_results), query[:QUESTION_PREVIEW_CHARS])
-    top1_excerpt = None
-    if final_results:
-        top1 = final_results[0]
-        top1_excerpt = {'id': top1.get('id'), 'source': (top1.get('metadata') or {}).get('source', 'unknown'),
-                        'type': (top1.get('metadata') or {}).get('type', 'unknown'),
-                        'score': top1.get('rrf_score', top1.get('score')),
-                        'text_excerpt': (top1.get('document') or '')[:400]}
-    try:
-        logger.info(json.dumps({'event': 'retrieval_trace', 'question': query[:QUESTION_PREVIEW_CHARS], 'vector_weight': vector_weight,
-                                'bm25_weight': bm25_weight, 'fused_count': len(fused_results),
-                                'final_count': len(final_results),
-                                'top1': top1_excerpt, 'results': [
-                                    {'rank': index + 1, 'id': item.get('id'),
-                                     'score': item.get('rrf_score', item.get('score')),
-                                     'score_type': 'rrf' if 'rrf_score' in item else 'raw',
-                                     'source': (item.get('metadata') or {}).get('source', 'unknown'),
-                                     'type': (item.get('metadata') or {}).get('type', 'unknown')}
-                                    for index, item in enumerate(final_results)]}))
-    except Exception as error:
-        logger.warning('retrieval_trace logging failed (non-blocking): %s', error)
-    return final_results
-
-
-_shared_chroma: ChromaManager | None = None
-_shared_bm25: BM25Index | None = None
-
-
-def get_retriever() -> tuple[ChromaManager, BM25Index]:
-    global _shared_chroma, _shared_bm25
-    if _shared_chroma is None or _shared_chroma.url != chroma_url(CHROMA_URL):
-        _shared_chroma = ChromaManager()
-    if _shared_bm25 is None or not _shared_bm25.is_built or not _shared_bm25.matches(_shared_chroma):
-        _shared_bm25 = BM25Index()
-        _shared_bm25.build_from_chroma(_shared_chroma)
-    return _shared_chroma, _shared_bm25
-
-
-def quick_retrieve(query: str, top_k: int = 5, **kwargs) -> list[dict[str, Any]]:
-    chroma, bm25 = get_retriever()
-    return retrieve(query=query, top_k=top_k, chroma_manager=chroma, bm25_index=bm25, **kwargs)
-
-
-__all__ = ['BM25Index', '_STOP_WORDS', '_tokenize', 'bm25_search', 'vector_search', 'reciprocal_rank_fusion',
-           'hybrid_search', 'retrieve', 'get_retriever', 'quick_retrieve']
+    final = expand_contiguous_chunks(expand_dominant_documents(select_top(fused, top_k), store), store)
+    _trace(query, fused, final)
+    return final

@@ -4,7 +4,7 @@ from unittest.mock import patch
 
 import pytest
 
-from engine.config.runtime import RuntimeConfig, chroma_url, inference_url, llm_model, llm_url, runtime_config, trace_enabled
+from engine.config.runtime import RuntimeConfig, inference_url, llm_model, llm_url, runtime_config, trace_enabled
 from engine.core.llm import get_chat_llm
 from engine.core.session.reasoning_trace_logger import ReasoningTraceLogger
 from engine.document_rag.vectorstore.embedding_functions import resolve_embedding_function
@@ -71,12 +71,6 @@ def test_the_environment_key_applies_when_the_settings_have_none():
         assert get_chat_llm(temperature=0.0).openai_api_key.get_secret_value() == "from-env"
 
 
-def test_the_vector_store_server_of_the_administrator_wins_over_the_default():
-    assert chroma_url("") == ""
-    with runtime_config(RuntimeConfig(chroma_url="http://chroma:8001")):
-        assert chroma_url("http://env:8000") == "http://chroma:8001"
-
-
 def test_the_api_key_is_not_shown_when_the_configuration_is_printed():
     assert "secret" not in repr(RuntimeConfig(llm_api_key="secret"))
 
@@ -103,7 +97,7 @@ def test_the_trace_logger_follows_the_bound_setting(tmp_path, monkeypatch):
 def test_the_configuration_is_built_from_the_addon_settings():
     settings = SimpleNamespace(
         inference_host=False, llm_base_url="https://api.example.com/v1", llm_model=False, llm_api_key="secret",
-        vector_store_url="http://chroma:8001", reasoning_trace_enabled=True)
+        reasoning_trace_enabled=True)
     assert RuntimeConfig.from_settings(settings) == RuntimeConfig(
         inference_host="", llm_base_url="https://api.example.com/v1", llm_model="", llm_api_key="secret",
-        chroma_url="http://chroma:8001", trace_enabled=True)
+        trace_enabled=True)

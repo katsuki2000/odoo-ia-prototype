@@ -125,8 +125,8 @@ def test_unusable_files_are_refused():
 def test_context_keeps_the_user_files_apart_from_the_knowledge_base():
     drive_chunk = {'document': 'Guide de facturation', 'metadata': {'source': 'https://drive/x', 'title': 'Guide', 'type': 'document'}}
     context = format_context(build_source_aliases(_chunks(('notes.txt', Attachment(text='Le code est 48213.'))) + [drive_chunk]))
-    files, company = context.split("## Base de connaissance de l'entreprise")
-    assert "(Fichier : notes.txt)\nLe code est 48213." in files
+    files, company = context.split("## Knowledge base of the company")
+    assert "(File: notes.txt)\nLe code est 48213." in files
     assert 'Guide de facturation' in company and 'Guide de facturation' not in files
     assert format_context(build_source_aliases([drive_chunk])) == '[Source S1]\nGuide de facturation\n\n'
 
@@ -141,7 +141,7 @@ def test_both_modes_give_the_model_the_same_rules_about_user_files():
 
 
 def test_a_question_answered_by_the_files_is_not_forced_to_read_odoo():
-    plan = {'subject': 's', 'result_kind': 'detail', 'answer_language': 'fr'}
+    plan = {'subject': 's', 'result_kind': 'detail'}
     assert answered_without_reading(QueryPlan(**plan), [])
     assert not answered_without_reading(FileQueryPlan(**plan, file_use='only'), [])
     assert answered_without_reading(FileQueryPlan(**plan, file_use='with_odoo'), [])
@@ -151,8 +151,8 @@ def test_question_carries_the_images_and_says_which_files_came_with_it():
     text, image = question_content("c'est quoi ?", _chunks(
         ('old.txt', Attachment(text='note', is_new=False)),
         ('photo.jpg', Attachment(image_url='data:image/png;base64,AA'))))
-    assert text['text'] == ("c'est quoi ?\n(Fichiers joints à ce message : photo.jpg)\n"
-                            "(Fichiers joints plus tôt dans la conversation : old.txt)")
+    assert text['text'] == ("c'est quoi ?\n(Files attached to this message: photo.jpg)\n"
+                            "(Files attached earlier in the conversation: old.txt)")
     assert image == {'type': 'image_url', 'image_url': {'url': 'data:image/png;base64,AA'}}
 
 
@@ -171,5 +171,5 @@ def test_only_an_answer_citing_an_image_escapes_the_text_verification(cited, ski
 @pytest.mark.parametrize('use,cited', [('only', ['photo.jpg']), ('with_odoo', ['photo.jpg']), ('none', [])])
 def test_system_mode_cites_the_user_files_only_when_the_answer_rests_on_them(use, cited):
     chunks = _chunks(('photo.jpg', Attachment(image_url='data:image/png;base64,AA')))
-    plan = FileQueryPlan(subject='s', result_kind='detail', answer_language='fr', file_use=use)
+    plan = FileQueryPlan(subject='s', result_kind='detail', file_use=use)
     assert [source.title for source in _file_sources(plan, chunks)] == cited

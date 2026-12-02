@@ -41,6 +41,11 @@ msgid "A file name is attached only once to a conversation."
 msgstr "Un nom de fichier n'est joint qu'une fois à une conversation."
 
 #. module: miro_ai
+#: model:ir.model.constraint,message:miro_ai.constraint_miro_ai_document_chunk_name_unique
+msgid "A passage key is unique."
+msgstr "Une clé de passage est unique."
+
+#. module: miro_ai
 #: model:ir.model.fields,help:miro_ai.field_miro_ai_settings__llm_api_key
 msgid ""
 "API key sent to the answer model endpoint. It is stored in the database, so "
@@ -62,15 +67,6 @@ msgid "Access management for the MIRO AI assistant"
 msgstr "Gestion des accès à l'assistant MIRO AI"
 
 #. module: miro_ai
-#: model:ir.model.fields,help:miro_ai.field_miro_ai_settings__vector_store_url
-msgid ""
-"Address of the Chroma server that holds the document index, for example "
-"http://localhost:8001 (no path). Required when Odoo runs several processes "
-"(workers > 0): every process then reads the same index. Empty: the index is "
-"a local folder (CHROMA_PATH), usable by a single process only."
-msgstr "Adresse du serveur Chroma qui contient l'index des documents, par exemple http://localhost:8001 (sans chemin). Obligatoire quand Odoo lance plusieurs processus (workers > 0) : tous lisent alors le même index. Vide : l'index est un dossier local (CHROMA_PATH), utilisable par un seul processus."
-
-#. module: miro_ai
 #: model:ir.model.fields,help:miro_ai.field_miro_ai_settings__inference_host
 msgid ""
 "Address of the Ollama or vLLM server used for embeddings and, unless an "
@@ -82,6 +78,15 @@ msgstr "Adresse du serveur Ollama ou vLLM utilisé pour les embeddings et, sauf 
 #: model:ir.model.fields,field_description:miro_ai.field_miro_ai_attachment__sent
 msgid "Already sent"
 msgstr "Déjà envoyé"
+
+#. module: miro_ai
+#. odoo-python
+#: code:addons/miro_ai/engine/core/messages.py:0
+#, python-format
+msgid "An error occurred while generating the answer. Please try again."
+msgstr ""
+"Une erreur est survenue pendant la rédaction de la réponse. Veuillez "
+"réessayer."
 
 #. module: miro_ai
 #. odoo-javascript
@@ -210,6 +215,7 @@ msgstr ""
 
 #. module: miro_ai
 #: model:ir.model.fields,field_description:miro_ai.field_miro_ai_attachment__create_uid
+#: model:ir.model.fields,field_description:miro_ai.field_miro_ai_document_chunk__create_uid
 #: model:ir.model.fields,field_description:miro_ai.field_miro_ai_log__create_uid
 #: model:ir.model.fields,field_description:miro_ai.field_miro_ai_settings__create_uid
 msgid "Created by"
@@ -217,6 +223,7 @@ msgstr "Créé par"
 
 #. module: miro_ai
 #: model:ir.model.fields,field_description:miro_ai.field_miro_ai_attachment__create_date
+#: model:ir.model.fields,field_description:miro_ai.field_miro_ai_document_chunk__create_date
 #: model:ir.model.fields,field_description:miro_ai.field_miro_ai_log__create_date
 #: model:ir.model.fields,field_description:miro_ai.field_miro_ai_settings__create_date
 msgid "Created on"
@@ -234,10 +241,16 @@ msgstr "Conservation des données"
 
 #. module: miro_ai
 #: model:ir.model.fields,field_description:miro_ai.field_miro_ai_attachment__display_name
+#: model:ir.model.fields,field_description:miro_ai.field_miro_ai_document_chunk__display_name
 #: model:ir.model.fields,field_description:miro_ai.field_miro_ai_log__display_name
 #: model:ir.model.fields,field_description:miro_ai.field_miro_ai_settings__display_name
 msgid "Display Name"
 msgstr "Nom affiché"
+
+#. module: miro_ai
+#: model:ir.model.fields,field_description:miro_ai.field_miro_ai_document_chunk__embedding_model
+msgid "Embedding Model"
+msgstr "Modèle d'embedding"
 
 #. module: miro_ai
 #: model:ir.model.fields.selection,name:miro_ai.selection__miro_ai_log__state__error
@@ -305,7 +318,54 @@ msgid "History"
 msgstr "Historique"
 
 #. module: miro_ai
+#. odoo-python
+#: code:addons/miro_ai/engine/core/messages.py:0
+#, python-format
+msgid "I could not produce a complete answer from the available observations."
+msgstr ""
+"Je n'ai pas pu produire une réponse complète à partir des observations "
+"disponibles."
+
+#. module: miro_ai
+#. odoo-python
+#: code:addons/miro_ai/engine/core/messages.py:0
+#, python-format
+msgid ""
+"I could not read the data needed to answer: access was denied or failed. "
+"Specify the subject, status or period, or rephrase the question."
+msgstr ""
+"Je n'ai pas pu lire les données nécessaires pour répondre : l'accès a été "
+"refusé ou a échoué. Précisez le sujet, le statut ou la période, ou "
+"reformulez la question."
+
+#. module: miro_ai
+#. odoo-python
+#: code:addons/miro_ai/engine/core/messages.py:0
+#, python-format
+msgid ""
+"I did not find this information in the internal knowledge base. Contact your"
+" manager for more details."
+msgstr ""
+"Je n'ai pas trouvé cette information dans la base de connaissance "
+"interne. Contactez votre responsable pour plus de détails."
+
+#. module: miro_ai
+#. odoo-python
+#: code:addons/miro_ai/engine/core/messages.py:0
+#, python-format
+msgid "I have no data available to answer this question."
+msgstr "Je n'ai aucune donnée disponible pour répondre à cette question."
+
+#. module: miro_ai
+#. odoo-python
+#: code:addons/miro_ai/engine/core/messages.py:0
+#, python-format
+msgid "I have no reliable source to answer this question."
+msgstr "Je n'ai aucune source fiable pour répondre à cette question."
+
+#. module: miro_ai
 #: model:ir.model.fields,field_description:miro_ai.field_miro_ai_attachment__id
+#: model:ir.model.fields,field_description:miro_ai.field_miro_ai_document_chunk__id
 #: model:ir.model.fields,field_description:miro_ai.field_miro_ai_log__id
 #: model:ir.model.fields,field_description:miro_ai.field_miro_ai_settings__id
 msgid "ID"
@@ -329,6 +389,11 @@ msgid "Investigate the system's data"
 msgstr "Interroger les données du système"
 
 #. module: miro_ai
+#: model:ir.model.fields,field_description:miro_ai.field_miro_ai_document_chunk__name
+msgid "Key"
+msgstr "Clé"
+
+#. module: miro_ai
 #: model:ir.model.fields,field_description:miro_ai.field_miro_ai_log__language
 msgid "Language"
 msgstr "Langue"
@@ -344,6 +409,7 @@ msgstr ""
 
 #. module: miro_ai
 #: model:ir.model.fields,field_description:miro_ai.field_miro_ai_attachment__write_uid
+#: model:ir.model.fields,field_description:miro_ai.field_miro_ai_document_chunk__write_uid
 #: model:ir.model.fields,field_description:miro_ai.field_miro_ai_log__write_uid
 #: model:ir.model.fields,field_description:miro_ai.field_miro_ai_settings__write_uid
 msgid "Last Updated by"
@@ -351,6 +417,7 @@ msgstr "Dernière mise à jour par"
 
 #. module: miro_ai
 #: model:ir.model.fields,field_description:miro_ai.field_miro_ai_attachment__write_date
+#: model:ir.model.fields,field_description:miro_ai.field_miro_ai_document_chunk__write_date
 #: model:ir.model.fields,field_description:miro_ai.field_miro_ai_log__write_date
 #: model:ir.model.fields,field_description:miro_ai.field_miro_ai_settings__write_date
 msgid "Last Updated on"
@@ -384,6 +451,11 @@ msgstr "MIRO AI"
 #: model:ir.model,name:miro_ai.model_miro_ai_attachment
 msgid "MIRO AI - Conversation attachment"
 msgstr "MIRO AI - Pièce jointe de conversation"
+
+#. module: miro_ai
+#: model:ir.model,name:miro_ai.model_miro_ai_document_chunk
+msgid "MIRO AI - Document passage"
+msgstr "MIRO AI - Passage de document"
 
 #. module: miro_ai
 #: model:ir.model,name:miro_ai.model_miro_ai_drive_sync
@@ -438,6 +510,19 @@ msgid "MIRO AI has a single configuration: edit the existing one."
 msgstr "MIRO AI n'a qu'une seule configuration : modifiez celle qui existe."
 
 #. module: miro_ai
+#. odoo-python
+#: code:addons/miro_ai/models/miro_ai_document_chunk.py:0
+#, python-format
+msgid ""
+"MIRO AI needs the PostgreSQL extension pgvector. Install it on the database "
+"server, then run CREATE EXTENSION vector; in this database as a superuser. "
+"Error: %(error)s"
+msgstr ""
+"MIRO AI a besoin de l'extension PostgreSQL pgvector. Installez-la sur le "
+"serveur de base de données, puis exécutez CREATE EXTENSION vector; dans "
+"cette base avec un superutilisateur. Erreur : %(error)s"
+
+#. module: miro_ai
 #: model:ir.actions.server,name:miro_ai.cron_miro_ai_answer_ir_actions_server
 msgid "MIRO AI: answer the questions"
 msgstr "MIRO AI : répondre aux questions"
@@ -472,6 +557,7 @@ msgstr ""
 "est signalée comme trop lente."
 
 #. module: miro_ai
+#: model:ir.model.fields,field_description:miro_ai.field_miro_ai_document_chunk__metadata
 #: model:ir.model.fields,field_description:miro_ai.field_miro_ai_log__metadata
 msgid "Metadata"
 msgstr "Métadonnées"
@@ -537,6 +623,11 @@ msgid "Please choose a source."
 msgstr "Veuillez choisir une source."
 
 #. module: miro_ai
+#: model:ir.model.fields,field_description:miro_ai.field_miro_ai_document_chunk__chunk_index
+msgid "Position"
+msgstr "Position"
+
+#. module: miro_ai
 #: model:ir.model.fields,field_description:miro_ai.field_miro_ai_log__question
 msgid "Question asked"
 msgstr "Question posée"
@@ -571,6 +662,13 @@ msgid "Remove this file"
 msgstr "Retirer ce fichier"
 
 #. module: miro_ai
+#. odoo-python
+#: code:addons/miro_ai/engine/core/messages.py:0
+#, python-format
+msgid "Removed for lack of evidence in the data read for this answer:"
+msgstr "Retiré faute de preuve dans les données lues pour cette réponse :"
+
+#. module: miro_ai
 #: model:ir.model.fields,help:miro_ai.field_miro_ai_settings__log_retention_days
 msgid ""
 "Requests older than this are deleted automatically every day, from the "
@@ -597,6 +695,11 @@ msgid "Running"
 msgstr "En cours"
 
 #. module: miro_ai
+#: model:ir.model.fields,field_description:miro_ai.field_miro_ai_document_chunk__search_text
+msgid "Search terms"
+msgstr "Termes de recherche"
+
+#. module: miro_ai
 #. odoo-javascript
 #: code:addons/miro_ai/static/src/xml/miro_ai_assistant.xml:0
 #, python-format
@@ -615,6 +718,7 @@ msgid "Settings"
 msgstr "Paramètres"
 
 #. module: miro_ai
+#: model:ir.model.fields,field_description:miro_ai.field_miro_ai_document_chunk__source
 #: model:ir.model.fields,field_description:miro_ai.field_miro_ai_log__source_mode
 msgid "Source"
 msgstr "Source"
@@ -635,6 +739,13 @@ msgid "Sources count"
 msgstr "Nb de sources"
 
 #. module: miro_ai
+#. odoo-python
+#: code:addons/miro_ai/engine/core/messages.py:0
+#, python-format
+msgid "Sources:"
+msgstr "Sources :"
+
+#. module: miro_ai
 #: model:ir.model.fields,field_description:miro_ai.field_miro_ai_log__state
 msgid "Status"
 msgstr "Statut"
@@ -646,6 +757,7 @@ msgstr "Succès"
 
 #. module: miro_ai
 #: model:ir.model.fields,field_description:miro_ai.field_miro_ai_attachment__text
+#: model:ir.model.fields,field_description:miro_ai.field_miro_ai_document_chunk__text
 msgid "Text"
 msgstr "Texte"
 
@@ -702,6 +814,18 @@ msgid ""
 msgstr "Le serveur d'inférence doit être une adresse du type http://hote:11434, sans chemin."
 
 #. module: miro_ai
+#. odoo-python
+#: code:addons/miro_ai/engine/core/messages.py:0
+#, python-format
+msgid ""
+"The language model is temporarily unreachable, so I cannot answer right now."
+" Try again in a moment; if the problem persists, contact the administrator."
+msgstr ""
+"Le modèle de langage est momentanément injoignable : je ne peux pas "
+"répondre pour l'instant. Réessayez dans un instant ; si le problème "
+"persiste, contactez l'administrateur."
+
+#. module: miro_ai
 #: model:ir.model.constraint,message:miro_ai.constraint_miro_ai_settings_request_timeout_min
 msgid "The maximum response time must be at least 10 seconds."
 msgstr "Le délai maximal de réponse doit être d'au moins 10 secondes."
@@ -722,13 +846,6 @@ msgstr ""
 "Le serveur n'a pas répondu en %(timeout)s s : la réponse est trop lente. "
 "Réessayez, ou demandez à votre administrateur d'augmenter le délai dans les "
 "paramètres MIRO AI."
-
-#. module: miro_ai
-#: model:ir.model.constraint,message:miro_ai.constraint_miro_ai_settings_vector_store_url_format
-msgid ""
-"The vector store server must be an address such as http://host:8001, without"
-" a path."
-msgstr "Le serveur de l'index vectoriel doit être une adresse comme http://hote:8001, sans chemin."
 
 #. module: miro_ai
 #. odoo-python
@@ -756,9 +873,25 @@ msgstr ""
 "PNG, JPG ou WEBP."
 
 #. module: miro_ai
+#. odoo-python
+#: code:addons/miro_ai/engine/core/messages.py:0
+#, python-format
+msgid ""
+"This question is outside my scope. I specialize in internal assistance and "
+"procedures."
+msgstr ""
+"Cette question est hors de mon périmètre. Je suis spécialisé dans "
+"l'assistance interne et les procédures."
+
+#. module: miro_ai
 #: model:ir.model.fields,help:miro_ai.field_miro_ai_log__response_time_ms
 msgid "Time taken to answer the question, in milliseconds."
 msgstr "Durée de réponse à la question, en millisecondes."
+
+#. module: miro_ai
+#: model:ir.model.fields,field_description:miro_ai.field_miro_ai_document_chunk__title
+msgid "Title"
+msgstr "Titre"
 
 #. module: miro_ai
 #. odoo-python
@@ -791,11 +924,6 @@ msgstr "Identifiant unique de la session de discussion."
 #: model:ir.model.fields,field_description:miro_ai.field_miro_ai_log__user_id
 msgid "User"
 msgstr "Utilisateur"
-
-#. module: miro_ai
-#: model:ir.model.fields,field_description:miro_ai.field_miro_ai_settings__vector_store_url
-msgid "Vector store server"
-msgstr "Serveur de l'index vectoriel"
 
 #. module: miro_ai
 #. odoo-python
@@ -833,11 +961,6 @@ msgstr "Vous"
 #: model_terms:ir.ui.view,arch_db:miro_ai.view_miro_ai_settings_form
 msgid "http://inference-server:11434"
 msgstr "http://inference-server:11434"
-
-#. module: miro_ai
-#: model_terms:ir.ui.view,arch_db:miro_ai.view_miro_ai_settings_form
-msgid "http://localhost:8001"
-msgstr "http://localhost:8001"
 
 #. module: miro_ai
 #: model_terms:ir.ui.view,arch_db:miro_ai.view_miro_ai_settings_form

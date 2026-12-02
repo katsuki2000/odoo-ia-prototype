@@ -17,7 +17,6 @@
                         <field name="llm_base_url" placeholder="https://api.example.com/v1"/>
                         <field name="llm_model"/>
                         <field name="llm_api_key" password="True"/>
-                        <field name="vector_store_url" placeholder="http://localhost:8001"/>
                         <field name="request_timeout"/>
                     </group>
                     <group string="Google Drive documents">

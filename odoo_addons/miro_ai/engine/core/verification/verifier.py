@@ -2,11 +2,11 @@ import logging
 import re
 from collections import Counter
 
-from ..messages import RETIREMENT_NOTICE
+from ..messages import RETIREMENT_NOTICE, translated
 from .checkers import CHECKERS
 from ..schemas import ClaimType, UnsupportedClaim, VerificationReport, VerifierMode
 from .context import VerificationContext
-from .extractors import SOURCE_FOOTER_RE, SYSTEM_BLOCK_RE, Claim, extract_claims
+from .extractors import SOURCE_FOOTER_RE, Claim, extract_claims
 from .sentence_bounds import expand_to_sentence_bounds
 
 logger = logging.getLogger(__name__)
@@ -27,10 +27,10 @@ def _merge_spans(spans: list[tuple[int, int]]) -> list[tuple[int, int]]:
 
 
 def _with_notice(text: str, notice: str) -> str:
-    anchors = [match.start() for match in (SOURCE_FOOTER_RE.search(text), SYSTEM_BLOCK_RE.search(text)) if match]
-    if not anchors:
+    footer = SOURCE_FOOTER_RE.search(text)
+    if not footer:
         return text.rstrip() + "\n\n" + notice
-    cut = min(anchors)
+    cut = footer.start()
     return text[:cut].rstrip() + "\n\n" + notice + "\n\n" + text[cut:]
 
 
@@ -48,7 +48,7 @@ def _retire(answer: str, claims: list[Claim]) -> str:
     cleaned = re.sub(r"[ \t]+\n", "\n", "".join(kept))
     cleaned = re.sub(r"\n{3,}", "\n\n", cleaned)
     texts = ", ".join(dict.fromkeys(claim.text for claim in claims))
-    return _with_notice(cleaned, RETIREMENT_NOTICE + texts + ".")
+    return _with_notice(cleaned, f"{translated(RETIREMENT_NOTICE)} {texts}.")
 
 
 def verify_answer_claims(

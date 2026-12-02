@@ -161,3 +161,15 @@ def test_the_superuser_is_never_a_requester(fake_odoo):
     with pytest.raises(OdooConnectorError, match="superuser"):
         OdooConnector(db="test").search(1, "res.partner")
     fake_odoo.assert_not_called()
+
+
+def test_odoo_reads_names_and_labels_in_the_language_of_the_requester(execute):
+    from engine.core.messages import bound_language
+
+    with bound_language("fr_FR"):
+        OdooConnector(db="test").search_read(7, "res.partner", domain=[], fields=["name"])
+    OdooConnector(db="test").search_read(7, "res.partner", domain=[], fields=["name"])
+
+    with_language, without_language = (call.args[5].get("context", {}) for call in execute.call_args_list)
+    assert with_language["lang"] == "fr_FR"
+    assert "lang" not in without_language

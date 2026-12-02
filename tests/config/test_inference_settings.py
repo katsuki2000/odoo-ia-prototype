@@ -8,7 +8,7 @@ from pathlib import Path
 
 ADDON = Path(__file__).resolve().parents[2] / "odoo_addons" / "miro_ai"
 PROBE = (
-    "import dotenv, json; dotenv.load_dotenv = lambda *args, **kwargs: None\n"
+    "import json\n"
     "from engine.config import settings as s\n"
     "print(json.dumps({name: getattr(s, name) for name in ("
     "'LLM_BASE_URL', 'LLM_MODEL', 'LLM_API_KEY', 'EMBEDDING_BASE_URL', 'EMBEDDING_MODEL')}))"

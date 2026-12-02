@@ -1,11 +1,9 @@
-import os
-import sys
 import logging
-from dotenv import load_dotenv
 
-load_dotenv()
+import project_env
 
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+project_env.setup()
+
 from engine.core.graph.graph import query_graph
 from langchain_core.messages import HumanMessage, AIMessage
 

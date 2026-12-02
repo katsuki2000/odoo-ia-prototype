@@ -62,7 +62,7 @@ def build_source_aliases(chunks: list) -> dict:
 def _block(alias: str, chunk: dict) -> str:
     body = "(image transmise avec la question)" if chunk.get("image_url") else chunk.get("document", "")
     if is_attachment(chunk):
-        body = f"(Fichier : {chunk['metadata']['source']})\n{body}"
+        body = f"(File: {chunk['metadata']['source']})\n{body}"
     return f"[Source {alias}]\n{body}\n\n"
 
 
@@ -72,7 +72,7 @@ def format_context(alias_map: dict) -> str:
     company = "".join(_block(alias, chunk) for alias, chunk in alias_map.items() if not is_attachment(chunk))
     if not files:
         return company
-    return f"## Fichiers de l'utilisateur\n\n{files}## Base de connaissance de l'entreprise\n\n{company}"
+    return f"## Files of the user\n\n{files}## Knowledge base of the company\n\n{company}"
 
 
 def verify_used_sources(used_source_aliases: list, alias_map: dict) -> list:

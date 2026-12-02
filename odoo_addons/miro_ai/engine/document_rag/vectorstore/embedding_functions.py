@@ -1,14 +1,14 @@
-"""Embedding functions and provider resolver for ChromaDB vectorstore."""
+"""Embedding client of the inference server (OpenAI-compatible API)."""
 
 import time
-from typing import Any, Dict, List, Optional
+from typing import List, Optional
+
 import requests
-from chromadb.api.types import Documents, EmbeddingFunction, Embeddings, Space
 
 from ...config import settings
 
 
-class OllamaEmbeddingFunction(EmbeddingFunction):
+class OllamaEmbeddingFunction:
     """HTTP embedding client for the configured Ollama server (OpenAI-compatible API)."""
     def __init__(self, base_url: str, model: str, api_key: str = 'ollama', timeout: Optional[float] = None, max_retries: int = 3, batch_size: int = 16):
         self.base_url = base_url
@@ -19,23 +19,6 @@ class OllamaEmbeddingFunction(EmbeddingFunction):
         self.timeout = float(timeout if timeout is not None else settings.EMBEDDING_TIMEOUT)
         self.max_retries = max(1, int(max_retries))
         self.batch_size = max(1, int(batch_size))
-
-    @staticmethod
-    def name() -> str:
-        return 'inference-server'
-
-    def default_space(self) -> Space:
-        return 'cosine'
-
-    def supported_spaces(self) -> List[Space]:
-        return ['cosine', 'l2', 'ip']
-
-    def get_config(self) -> Dict[str, Any]:
-        return {'base_url': self.base_url, 'model': self.model, 'timeout': self.timeout}
-
-    @staticmethod
-    def build_from_config(config: Dict[str, Any]) -> 'OllamaEmbeddingFunction':
-        return OllamaEmbeddingFunction(base_url=config['base_url'], model=config['model'], timeout=config['timeout'])
 
     def _embed_batch(self, texts: List[str]) -> List[List[float]]:
         payload = {'model': self.model, 'input': texts}
@@ -56,15 +39,15 @@ class OllamaEmbeddingFunction(EmbeddingFunction):
             return data['embeddings']
         raise ValueError('Unexpected response format from embedding server.')
 
-    def __call__(self, input: Documents) -> Embeddings:
-        texts = list(input)
+    def __call__(self, texts: List[str]) -> List[List[float]]:
+        texts = list(texts)
         embeddings = []
         for offset in range(0, len(texts), self.batch_size):
             embeddings.extend(self._embed_batch(texts[offset:offset + self.batch_size]))
         return embeddings
 
 
-def resolve_embedding_function(embedding_model: Optional[str] = None) -> EmbeddingFunction:
+def resolve_embedding_function(embedding_model: Optional[str] = None) -> OllamaEmbeddingFunction:
     """Embedding client for the configured Ollama server; an explicit model overrides the configured one."""
     from ...config.runtime import inference_url
     from ...config.settings import EMBEDDING_BASE_URL, EMBEDDING_MODEL, EMBEDDING_API_KEY

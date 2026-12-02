@@ -2,7 +2,7 @@
 Tests for document_rag/generation/generate_node.py: _build_source_aliases() and
 _verify_used_sources().
 
-The LLM never sees the raw ChromaDB id, only a short per-turn alias (S1, S2, ...).
+The LLM never sees the raw passage key, only a short per-turn alias (S1, S2, ...).
 Covered:
 1. valid used_sources -> only the matching sources appear
 2. partially invalid used_sources -> only the valid ones appear, with a warning
@@ -62,7 +62,7 @@ class TestBuildSourceAliases(unittest.TestCase):
         self.assertEqual(alias_map_1["S1"]["metadata"]["source"], "x.txt")
 
     def test_raw_chunk_id_never_becomes_the_alias(self):
-        """The alias is never the raw ChromaDB id, which must not be exposed to the LLM."""
+        """The alias is never the raw passage key, which must not be exposed to the LLM."""
         long_chunk_id = "docs/Miro - SMA, MMT.md_4_8bb42c1ef205"
         chunks = [_make_chunk(long_chunk_id, source="Miro - SMA, MMT.md")]
         alias_map = _build_source_aliases(chunks)

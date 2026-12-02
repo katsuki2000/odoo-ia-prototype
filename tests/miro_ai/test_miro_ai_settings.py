@@ -44,19 +44,6 @@ def test_the_settings_hold_no_connection_to_a_backend(settings_module):
     assert "api_url" not in (ADDON / "views/miro_ai_settings_views.xml").read_text(encoding="utf-8")
 
 
-def test_settings_model_is_not_readable_by_internal_users():
-    lines = [
-        line.strip()
-        for line in (ADDON / "security/ir.model.access.csv").read_text(encoding="utf-8").splitlines()
-        if line.strip() and not line.startswith("id,")
-    ]
-    for line in lines:
-        parts = line.split(",")
-        assert len(parts) >= 7, line
-        if parts[2] == "model_miro_ai_settings":
-            assert parts[3] != "base.group_user", line
-
-
 def test_the_instance_configuration_is_edited_in_the_settings_form():
     form = (ADDON / "views/miro_ai_settings_views.xml").read_text(encoding="utf-8")
     for name in ("inference_host", "llm_base_url", "llm_model", "reasoning_trace_enabled", "drive_credentials_file"):

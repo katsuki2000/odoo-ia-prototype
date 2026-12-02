@@ -1,3 +1,4 @@
+from engine.core.messages import RETIREMENT_NOTICE
 from engine.core.schemas import ClaimType, VerifierMode
 from engine.core.verification.context import VerificationContext
 from engine.core.verification.verifier import verify_answer_claims
@@ -49,7 +50,7 @@ def test_enforce_retires_only_the_sentence_with_the_unsupported_claim():
 
 def test_enforce_notice_names_the_claim_and_stays_before_the_source_footer():
     answer, _ = verify_answer_claims(ANSWER, _context(), VerifierMode.ENFORCE)
-    notice_at = answer.index("[DETERMINISTIC VERIFICATION]")
+    notice_at = answer.index(RETIREMENT_NOTICE)
     assert "purchase.group_purchase_director" in answer[notice_at:]
     assert notice_at < answer.index("[Source:")
     assert answer.rstrip().endswith("[Source: Graphe de Connaissances Code Intelligence]")

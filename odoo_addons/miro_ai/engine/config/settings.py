@@ -1,12 +1,11 @@
 """Environment and instance configuration.
+
+Inside Odoo nothing reads a .env file: the scripts and the tests outside Odoo load it themselves.
 """
 
 import os
 from importlib.util import find_spec
 from pathlib import Path
-from dotenv import load_dotenv
-
-load_dotenv()
 
 # ---------------------------------------------------------------------------
 # LLM inference server
@@ -51,15 +50,12 @@ INGESTION_LOG_PATH = DATA_DIR / 'ingestion.log'
 # ---------------------------------------------------------------------------
 # RAG / document retrieval
 # ---------------------------------------------------------------------------
-CHROMA_URL = os.getenv('CHROMA_URL', '')
-CHROMA_PATH = str(Path(os.getenv('CHROMA_PATH') or DATA_DIR / 'chroma_db').expanduser())
-DOCS_COLLECTION_NAME = 'odoo_docs'
 RAG_CHUNK_SIZE = 512
 RAG_CHUNK_OVERLAP = 50
 DOCUMENT_MAX_TOKENS = 2048
 VECTOR_SIMILARITY_FLOOR = 0.20
 RAG_VECTOR_WEIGHT = 0.7
-RAG_BM25_WEIGHT = 0.3
+RAG_LEXICAL_WEIGHT = 0.3
 RAG_RELEVANCE_THRESHOLD = 0.01
 RAG_TOP_K = 10
 RAG_LEXICAL_SLOTS = 2
@@ -115,11 +111,3 @@ OBSERVATION_PREVIEW_CHARS = 300
 # business data, so they are off unless enabled.
 REASONING_TRACE_ENABLED = os.getenv('REASONING_TRACE_ENABLED', 'false').lower() == 'true'
 CHAT_HISTORY_MAX_MESSAGES = 10
-
-# ---------------------------------------------------------------------------
-# Guardrails
-# ---------------------------------------------------------------------------
-OUT_OF_SCOPE_ANSWER = (
-    "Cette question est hors de mon périmètre. "
-    "Je suis spécialisé dans l'assistance interne et les procédures."
-)
