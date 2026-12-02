@@ -588,3 +588,38 @@ msgstr ""
 #, python-format
 msgid "You"
 msgstr ""
+
+#. module: miro_ai
+#: model:ir.model.fields,field_description:miro_ai.field_miro_ai_settings__inference_host
+msgid "Inference server"
+msgstr ""
+
+#. module: miro_ai
+#: model:ir.model.fields,help:miro_ai.field_miro_ai_settings__inference_host
+msgid "Address of the Ollama or vLLM server used for answers and embeddings, for example http://inference-server:11434 (no path). Empty: the assistant cannot answer."
+msgstr ""
+
+#. module: miro_ai
+#: model:ir.model.fields,field_description:miro_ai.field_miro_ai_settings__reasoning_trace_enabled
+msgid "Reasoning trace"
+msgstr ""
+
+#. module: miro_ai
+#: model:ir.model.fields,help:miro_ai.field_miro_ai_settings__reasoning_trace_enabled
+msgid "Writes the question preview, the tool arguments and the result excerpts of each answer to captures/reasoning_trace.jsonl, for diagnostics. Uncheck to stop writing it."
+msgstr ""
+
+#. module: miro_ai
+#: model:ir.model.fields,field_description:miro_ai.field_miro_ai_settings__drive_credentials_file
+msgid "Google credentials file"
+msgstr ""
+
+#. module: miro_ai
+#: model:ir.model.fields,help:miro_ai.field_miro_ai_settings__drive_credentials_file
+msgid "Absolute path, on the Odoo server, of the read-only service account file (JSON) used to read the folders. Empty: the credentials of the server environment."
+msgstr ""
+
+#. module: miro_ai
+#: model:ir.model.constraint,message:miro_ai.constraint_miro_ai_settings_inference_host_format
+msgid "The inference server must be an address such as http://host:11434, without a path."
+msgstr ""

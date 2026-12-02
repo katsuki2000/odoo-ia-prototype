@@ -40,12 +40,19 @@ def document_suffix(record):
     return Path(name).suffix.lower() if is_supported_document(name) else None
 
 
+def load_credentials(credentials_file):
+    """Service account of the given file; without one, the application default credentials."""
+    if credentials_file:
+        from google.oauth2.service_account import Credentials
+        return Credentials.from_service_account_file(credentials_file, scopes=[DRIVE_SCOPE])
+    import google.auth
+    return google.auth.default(scopes=[DRIVE_SCOPE])[0]
+
+
 class GoogleDriveClient:
-    def __init__(self, credentials=None, opener=None, timeout=DEFAULT_TIMEOUT, max_bytes=DEFAULT_MAX_BYTES):
-        if credentials is None:
-            import google.auth
-            credentials, _project = google.auth.default(scopes=[DRIVE_SCOPE])
-        self.credentials = credentials
+    def __init__(self, credentials=None, opener=None, timeout=DEFAULT_TIMEOUT, max_bytes=DEFAULT_MAX_BYTES,
+                 credentials_file=''):
+        self.credentials = credentials if credentials is not None else load_credentials(credentials_file)
         self.opener = opener or build_opener(NoRedirect()).open
         self.timeout = timeout
         self.max_bytes = max_bytes

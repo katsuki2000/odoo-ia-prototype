@@ -72,3 +72,7 @@ def test_the_folder_list_is_trimmed_and_deduplicated():
     assert settings.folder_ids == ("a", "b")
     assert settings.approved_for_rag is True
     assert GoogleDriveSettings.from_text(False, False) == GoogleDriveSettings()
+
+
+def test_the_credentials_file_is_trimmed():
+    assert GoogleDriveSettings.from_text("a", True, " /srv/miro/drive.json ").credentials_file == "/srv/miro/drive.json"

@@ -1,4 +1,4 @@
-"""Configuration model of the MIRO AI assistant: response time limit, log retention and Drive corpus."""
+"""Configuration model of the MIRO AI assistant: inference server, response time limit, log retention and Drive corpus."""
 from odoo import _, models, fields, api
 from odoo.exceptions import UserError
 
@@ -29,9 +29,26 @@ class MiroAiSettings(models.Model):
              'from the users\' history.'
     )
 
+    inference_host = fields.Char(
+        string='Inference server',
+        help='Address of the Ollama or vLLM server used for answers and embeddings, for example '
+             'http://inference-server:11434 (no path). Empty: the assistant cannot answer.'
+    )
+    reasoning_trace_enabled = fields.Boolean(
+        string='Reasoning trace',
+        default=True,
+        help='Writes the question preview, the tool arguments and the result excerpts of each answer to '
+             'captures/reasoning_trace.jsonl, for diagnostics. Uncheck to stop writing it.'
+    )
+
     drive_folder_ids = fields.Char(
         string='Google Drive folder IDs',
         help='Comma-separated IDs of the folders to index, subfolders included. Empty: no synchronization.'
+    )
+    drive_credentials_file = fields.Char(
+        string='Google credentials file',
+        help='Absolute path, on the Odoo server, of the read-only service account file (JSON) used to read '
+             'the folders. Empty: the credentials of the server environment.'
     )
     drive_approved_for_rag = fields.Boolean(
         string='Readable by all assistant users',
@@ -44,6 +61,8 @@ class MiroAiSettings(models.Model):
          'The maximum response time must be at least 10 seconds.'),
         ('log_retention_days_min', 'CHECK(log_retention_days >= 1)',
          'The retention period must be at least 1 day.'),
+        ('inference_host_format', "CHECK(inference_host IS NULL OR inference_host ~ '^https?://[^\\s/]+$')",
+         'The inference server must be an address such as http://host:11434, without a path.'),
     ]
 
     @api.model_create_multi

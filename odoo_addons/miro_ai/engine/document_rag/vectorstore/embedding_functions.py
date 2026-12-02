@@ -66,7 +66,8 @@ class OllamaEmbeddingFunction(EmbeddingFunction):
 
 def resolve_embedding_function(embedding_model: Optional[str] = None) -> EmbeddingFunction:
     """Embedding client for the configured Ollama server; an explicit model overrides the configured one."""
-    from ...config.settings import EMBEDDING_BASE_URL, EMBEDDING_MODEL, EMBEDDING_API_KEY, require_inference_server
-    return OllamaEmbeddingFunction(base_url=require_inference_server(EMBEDDING_BASE_URL),
+    from ...config.runtime import inference_url
+    from ...config.settings import EMBEDDING_BASE_URL, EMBEDDING_MODEL, EMBEDDING_API_KEY
+    return OllamaEmbeddingFunction(base_url=inference_url(EMBEDDING_BASE_URL),
                                    model=embedding_model or EMBEDDING_MODEL,
                                    api_key=EMBEDDING_API_KEY)

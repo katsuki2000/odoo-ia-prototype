@@ -55,3 +55,9 @@ def test_settings_model_is_not_readable_by_internal_users():
         assert len(parts) >= 7, line
         if parts[2] == "model_miro_ai_settings":
             assert parts[3] != "base.group_user", line
+
+
+def test_the_instance_configuration_is_edited_in_the_settings_form():
+    form = (ADDON / "views/miro_ai_settings_views.xml").read_text(encoding="utf-8")
+    for name in ("inference_host", "reasoning_trace_enabled", "drive_credentials_file"):
+        assert f'<field name="{name}"' in form

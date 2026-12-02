@@ -139,7 +139,8 @@ def drive_sync_lock(manager):
 
 def configured_synchronizer(settings, manager):
     """Return the function that runs one synchronization of the approved Drive folders."""
-    client = GoogleDriveClient(timeout=settings.timeout, max_bytes=settings.max_bytes)
+    client = GoogleDriveClient(timeout=settings.timeout, max_bytes=settings.max_bytes,
+                               credentials_file=settings.credentials_file)
 
     def synchronize():
         return synchronize_google_drive(client, settings.folder_ids, manager, max_files=settings.max_files)

@@ -609,3 +609,38 @@ msgstr ""
 #, python-format
 msgid "You"
 msgstr "Vous"
+
+#. module: miro_ai
+#: model:ir.model.fields,field_description:miro_ai.field_miro_ai_settings__inference_host
+msgid "Inference server"
+msgstr "Serveur d'inférence"
+
+#. module: miro_ai
+#: model:ir.model.fields,help:miro_ai.field_miro_ai_settings__inference_host
+msgid "Address of the Ollama or vLLM server used for answers and embeddings, for example http://inference-server:11434 (no path). Empty: the assistant cannot answer."
+msgstr "Adresse du serveur Ollama ou vLLM utilisé pour les réponses et les embeddings, par exemple http://serveur-inference:11434 (sans chemin). Vide : l'assistant ne peut pas répondre."
+
+#. module: miro_ai
+#: model:ir.model.fields,field_description:miro_ai.field_miro_ai_settings__reasoning_trace_enabled
+msgid "Reasoning trace"
+msgstr "Trace du raisonnement"
+
+#. module: miro_ai
+#: model:ir.model.fields,help:miro_ai.field_miro_ai_settings__reasoning_trace_enabled
+msgid "Writes the question preview, the tool arguments and the result excerpts of each answer to captures/reasoning_trace.jsonl, for diagnostics. Uncheck to stop writing it."
+msgstr "Écrit l'aperçu de la question, les arguments des outils et des extraits des résultats de chaque réponse dans captures/reasoning_trace.jsonl, pour le diagnostic. Décocher pour arrêter l'écriture."
+
+#. module: miro_ai
+#: model:ir.model.fields,field_description:miro_ai.field_miro_ai_settings__drive_credentials_file
+msgid "Google credentials file"
+msgstr "Fichier d'identifiants Google"
+
+#. module: miro_ai
+#: model:ir.model.fields,help:miro_ai.field_miro_ai_settings__drive_credentials_file
+msgid "Absolute path, on the Odoo server, of the read-only service account file (JSON) used to read the folders. Empty: the credentials of the server environment."
+msgstr "Chemin absolu, sur le serveur Odoo, du fichier JSON du compte de service en lecture seule utilisé pour lire les dossiers. Vide : les identifiants de l'environnement du serveur."
+
+#. module: miro_ai
+#: model:ir.model.constraint,message:miro_ai.constraint_miro_ai_settings_inference_host_format
+msgid "The inference server must be an address such as http://host:11434, without a path."
+msgstr "Le serveur d'inférence doit être une adresse du type http://hote:11434, sans chemin."

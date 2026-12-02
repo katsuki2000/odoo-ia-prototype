@@ -14,14 +14,17 @@
                         </h1>
                     </div>
                     <group string="Answers">
+                        <field name="inference_host" placeholder="http://inference-server:11434"/>
                         <field name="request_timeout"/>
                     </group>
                     <group string="Google Drive documents">
                         <field name="drive_folder_ids"/>
+                        <field name="drive_credentials_file" placeholder="/etc/miro_ai/drive-reader.json"/>
                         <field name="drive_approved_for_rag"/>
                     </group>
                     <group string="Data retention">
                         <field name="log_retention_days"/>
+                        <field name="reasoning_trace_enabled"/>
                     </group>
                 </sheet>
             </form>

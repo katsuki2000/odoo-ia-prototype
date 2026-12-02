@@ -30,7 +30,8 @@ class _FakeEnv:
         if model == "miro.ai.log":
             return self.log
         if model == "miro.ai.settings":
-            settings = types.SimpleNamespace(request_timeout=self.timeout)
+            settings = types.SimpleNamespace(
+                request_timeout=self.timeout, inference_host="http://llm:11434", reasoning_trace_enabled=False)
             return types.SimpleNamespace(sudo=lambda: types.SimpleNamespace(get_active_settings=lambda: settings))
         if model == "ir.model":
             return types.SimpleNamespace(_get=lambda name: types.SimpleNamespace(name="Contact"))
@@ -105,7 +106,17 @@ def test_the_question_runs_under_the_identity_of_the_requester(main, env, monkey
 
     assert started["session_id"] == "s1"
     _wait_until_finished(main, started["job_id"])
-    assert calls == [("how?", "s1", "system", 7, 2, "fr_FR", "prod_db")]
+    assert [call[:7] for call in calls] == [("how?", "s1", "system", 7, 2, "fr_FR", "prod_db")]
+
+
+def test_the_question_carries_the_configuration_entered_by_the_administrator(main, env, monkeypatch):
+    calls = []
+    monkeypatch.setattr(main, "answer_question", lambda *args: calls.append(args) or _response(main))
+
+    _wait_until_finished(main, _ask(main)["job_id"])
+
+    config = calls[0][7]
+    assert (config.inference_host, config.trace_enabled) == ("http://llm:11434", False)
 
 
 def test_the_interface_language_falls_back_on_the_language_of_the_user(main, env, monkeypatch):

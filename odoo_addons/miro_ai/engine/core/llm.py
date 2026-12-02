@@ -1,12 +1,12 @@
 """LLM client factory and the single call site for chat completions."""
 
+from ..config.runtime import inference_url
 from ..config.settings import (
     LLM_BASE_URL,
     LLM_MODEL,
     LLM_API_KEY,
     LLM_MAX_RETRIES,
     LLM_REQUEST_TIMEOUT_SECONDS,
-    require_inference_server,
 )
 
 
@@ -20,7 +20,7 @@ def get_chat_llm(
     from langchain_openai import ChatOpenAI
     return ChatOpenAI(
         model=LLM_MODEL,
-        base_url=require_inference_server(LLM_BASE_URL),
+        base_url=inference_url(LLM_BASE_URL),
         api_key=LLM_API_KEY,
         temperature=temperature,
         max_tokens=max_tokens,

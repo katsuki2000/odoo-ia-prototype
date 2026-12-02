@@ -75,7 +75,7 @@ cp .env.example .env
 
 The `.env` holds **secrets, service addresses, and paths that vary by machine or deployment** (for example, the Odoo installation and addon locations). Application behavior, model choices, thresholds, and limits remain constants in `engine/config/settings.py`.
 
-**Inference server (Ollama / vLLM)**: there is no implicit server; set the address of the target in `.env` (an unset address makes the application refuse to start the LLM client):
+**Inference server (Ollama / vLLM)**: there is no implicit server. In Odoo, set its address in *MIRO AI > Settings > Inference server* (an empty address makes the assistant refuse to start the LLM client). Scripts and benchmarks run outside Odoo read it from `.env`:
 ```dotenv
 OLLAMA_HOST=http://<aws-instance-address>:11434
 ```
@@ -154,26 +154,20 @@ python3 odoo-bin -c odoo.conf -d odoo-dev -i maintenance --stop-after-init
 
 ### Step 9 : Synchronize the documents into the vector store (ChromaDB)
 
-The documents live in the approved Google Drive folders (subfolders included; PDF, markdown, text and docx files, Google Docs are exported to docx). The scheduled action *MIRO AI: synchronize the Google Drive documents* synchronizes them every 5 minutes: new and changed files are added, and the chunks of files that left the approved folders are removed. In *MIRO AI > Settings*, enter the folder IDs and check *Readable by all assistant users*; the server also needs the read-only credentials (`GOOGLE_APPLICATION_CREDENTIALS`). Without them the documentation mode has no source. See [Google Drive Corpus](#google-drive-corpus).
+The documents live in the approved Google Drive folders (subfolders included; PDF, markdown, text and docx files, Google Docs are exported to docx). The scheduled action *MIRO AI: synchronize the Google Drive documents* synchronizes them every 5 minutes: new and changed files are added, and the chunks of files that left the approved folders are removed. In *MIRO AI > Settings*, enter the folder IDs and check *Readable by all assistant users*; also enter the absolute path of the read-only credentials file (it stays on the server; its content is never stored in the database). Without them the documentation mode has no source. See [Google Drive Corpus](#google-drive-corpus).
 
 ---
 
 ## Production Environment
 
-A copied addon no longer finds the `.env` of this repository. Give the Odoo service its environment instead, for instance with systemd:
+A copied addon no longer finds the `.env` of this repository: what varies per deployment is entered in *MIRO AI > Settings* (inference server address, Drive folder IDs and approval, path of the Google credentials file, reasoning trace).
+
+Keep the Google credentials file outside the repository and the addon. Only root and the Odoo user should read it. To move the ChromaDB index from its default folder, give the Odoo service `CHROMA_PATH`, for instance with systemd:
 
 ```ini
 # in the [Service] section of the Odoo unit
-EnvironmentFile=/etc/miro_ai/miro.env
+Environment=CHROMA_PATH=/var/lib/miro_ai/chroma_db
 ```
-
-```bash
-# /etc/miro_ai/miro.env
-OLLAMA_HOST=http://<inference-server>:11434
-GOOGLE_APPLICATION_CREDENTIALS=/etc/miro_ai/drive-reader.json
-```
-
-Keep both files outside the repository and the addon. Only root and the Odoo user should read them, and the Odoo user must be able to read the JSON key. The folder IDs and their approval are set in *MIRO AI > Settings*.
 
 ---
 
@@ -325,13 +319,13 @@ The system mode runs one agent loop over the typed, read-only ORM tools (`fields
 
 | Variable | Required | Default | Description |
 |---|---|---|---|
-| `OLLAMA_HOST` | Yes | none | Ollama server address, used for chat and embeddings; the only value to change to move the inference server |
+| `OLLAMA_HOST` | Outside Odoo only | none | Ollama server address for scripts and benchmarks; inside Odoo the address comes from *MIRO AI > Settings* |
 | `ODOO_SOURCE_PATH` | No | the installed `odoo` package | Odoo source checkout (set only outside Odoo); the answer verifier reads the native ORM method names from `odoo/models.py` |
 | `ODOO_URL` | Benchmarks and manual checks only | `http://localhost:8069` | Address of the instance they target |
 | `ODOO_DB` | Benchmarks and scripts only | none | Database they target; a user request always uses its own database |
 | `ODOO_BENCH_PASSWORD` | Benchmarks and manual checks only | none | Password of the Odoo user the model benchmark and `scripts/manual_check_odoo_assistant.py` sign in as |
 | `CHROMA_PATH` | No | `$XDG_DATA_HOME/miro_ai/chroma_db` (`~/.local/share/miro_ai/chroma_db`) | ChromaDB index folder, outside the repository; rebuilt by the Drive synchronization |
-| `GOOGLE_APPLICATION_CREDENTIALS` | For the Drive corpus | none | Absolute path to the read-only Google credentials file used by the Drive synchronization |
+| `GOOGLE_APPLICATION_CREDENTIALS` | No | none | Fallback of the *Google credentials file* setting: read by the Google client library when that setting is empty |
 
 ---
 
@@ -339,7 +333,7 @@ The system mode runs one agent loop over the typed, read-only ORM tools (`fields
 
 | Problem | Cause | Solution |
 |---|---|---|
-| The assistant is temporarily unavailable | The inference server is not running or reachable | Start it or check `OLLAMA_HOST`; the Odoo log has the cause |
+| The assistant is temporarily unavailable | The inference server is not running or reachable | Start it or check the address in *MIRO AI > Settings*; the Odoo log has the cause |
 | The module cannot be installed (missing dependency) | A Python package, `tesseract` or `pdftoppm` is missing | Follow Step 4 |
 | `InvalidDimensionException` in ChromaDB | Switched embedding model without re-indexing | Stop Odoo, run `rm -rf "${CHROMA_PATH:-$HOME/.local/share/miro_ai/chroma_db}"`, restart: the synchronization rebuilds the index |
 | MIRO AI button not visible in Odoo | Module not loaded or browser cache | Run `python odoo-bin -c odoo.conf -d odoo-dev -u miro_ai --stop-after-init` and refresh with Ctrl+F5 |

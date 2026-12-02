@@ -5,6 +5,7 @@ import time
 from odoo import _, http
 from odoo.http import request
 
+from ..engine.config.runtime import RuntimeConfig
 from ..engine.core.graph.answer import answer_question
 from ..engine.core.graph.graph import SOURCE_MODES
 from ..engine.core.session.ask_jobs import JobCapacityError, ask_jobs
@@ -96,11 +97,12 @@ class MiroAiController(http.Controller):
         uid, db = env.uid, env.cr.dbname
         company_id = requester_company(env, company_id)
         language = env.context.get('lang') or env.user.lang
+        config = RuntimeConfig.from_settings(env['miro.ai.settings'].sudo().get_active_settings())
         session_id = session_id or f"odoo_session_{uid}_{int(time.time())}"
         try:
             job_id = ask_jobs.submit(
                 uid, question,
-                lambda: answer_question(question, session_id, source_mode, uid, company_id, language, db))
+                lambda: answer_question(question, session_id, source_mode, uid, company_id, language, db, config))
         except JobCapacityError:
             message = _("The assistant is busy answering other questions. Please try again in a moment.")
             _log_exchange(question, message, session_id, 0, state='error')

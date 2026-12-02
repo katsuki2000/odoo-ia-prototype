@@ -9,6 +9,7 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
 
+from ...config.runtime import trace_enabled
 from ...config.settings import OBSERVATION_PREVIEW_CHARS, QUESTION_PREVIEW_CHARS, REASONING_TRACE_ENABLED
 
 _logger = logging.getLogger(__name__)
@@ -74,7 +75,7 @@ def finish_branch(
 class ReasoningTraceLogger:
     def __init__(self, log_filepath: Path | None = None):
         self.log_filepath = Path(log_filepath or DEFAULT_LOG_PATH)
-        self.enabled = log_filepath is not None or REASONING_TRACE_ENABLED
+        self.enabled = log_filepath is not None or trace_enabled(REASONING_TRACE_ENABLED)
         if self.enabled:
             self.log_filepath.parent.mkdir(parents=True, exist_ok=True)
 

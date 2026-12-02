@@ -13,7 +13,7 @@ load_dotenv()
 # ---------------------------------------------------------------------------
 def require_inference_server(url):
     if not url:
-        raise ValueError('No inference server configured: set OLLAMA_HOST in .env.')
+        raise ValueError('No inference server configured: set its address in the MIRO AI settings (OLLAMA_HOST in .env outside Odoo).')
     return url
 
 
