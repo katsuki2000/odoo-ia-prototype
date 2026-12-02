@@ -57,7 +57,3 @@ def test_every_declared_module_comes_from_a_listed_requirement():
         if not {name.lower().replace("_", "-") for name in distributions.get(module, [])} & requirements
     }
     assert missing == set()
-
-
-def test_requirements_match_the_pinned_project_requirements():
-    assert _requirement_lines(ADDON / "requirements.txt") - _requirement_lines(ROOT / "requirements.txt") == set()

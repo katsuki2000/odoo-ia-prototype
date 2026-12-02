@@ -310,7 +310,6 @@ odoo-ia-prototype/
 │   └── contexte.txt                #   Work log
 ├── .github/workflows/ci.yml        # CI pipeline
 ├── .env.example                    # Template for deployment-specific values
-├── requirements.txt                # Production dependencies
 └── requirements-dev.txt            # Dev, test and evaluation dependencies
 ```
 
