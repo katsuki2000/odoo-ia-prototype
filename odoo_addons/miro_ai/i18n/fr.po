@@ -627,8 +627,18 @@ msgstr "Point d'accès du modèle de réponse"
 
 #. module: miro_ai
 #: model:ir.model.fields,help:miro_ai.field_miro_ai_settings__llm_base_url
-msgid "Base URL, with its path, of an OpenAI-compatible endpoint (vLLM, a hosted provider...) that answers the questions instead of the inference server, for example https://api.example.com/v1. Its API key is the LLM_API_KEY variable of the Odoo server. Embeddings stay on the inference server."
-msgstr "URL de base, avec son chemin, d'un point d'accès compatible OpenAI (vLLM, fournisseur hébergé...) qui répond aux questions à la place du serveur d'inférence, par exemple https://api.example.com/v1. Sa clé d'API est la variable LLM_API_KEY du serveur Odoo. Les embeddings restent sur le serveur d'inférence."
+msgid "Base URL, with its path, of an OpenAI-compatible endpoint (vLLM, a hosted provider...) that answers the questions instead of the inference server, for example https://api.example.com/v1. Embeddings stay on the inference server."
+msgstr "URL de base, avec son chemin, d'un point d'accès compatible OpenAI (vLLM, fournisseur hébergé...) qui répond aux questions à la place du serveur d'inférence, par exemple https://api.example.com/v1. Les embeddings restent sur le serveur d'inférence."
+
+#. module: miro_ai
+#: model:ir.model.fields,field_description:miro_ai.field_miro_ai_settings__llm_api_key
+msgid "Answer model API key"
+msgstr "Clé d'API du modèle de réponse"
+
+#. module: miro_ai
+#: model:ir.model.fields,help:miro_ai.field_miro_ai_settings__llm_api_key
+msgid "API key sent to the answer model endpoint. It is stored in the database, so it is in the backups: use a key limited to this usage. Empty: the LLM_API_KEY variable of the Odoo server."
+msgstr "Clé d'API envoyée au point d'accès du modèle de réponse. Elle est stockée en base, donc dans les sauvegardes : utiliser une clé limitée à cet usage. Vide : la variable LLM_API_KEY du serveur Odoo."
 
 #. module: miro_ai
 #: model:ir.model.fields,field_description:miro_ai.field_miro_ai_settings__llm_model

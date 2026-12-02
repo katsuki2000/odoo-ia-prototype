@@ -35,7 +35,7 @@ La branche documentaire utilise drive . Une réponse doit être fondée sur les 
 
 Inference uses OpenAI-compatible endpoints, by default private ones (Ollama or vLLM on the AWS instance or reachable from it). There is no automatic fallback to a cloud provider.
 
-An administrator can point the answers at any OpenAI-compatible endpoint (vLLM, a hosted provider) in *MIRO AI > Settings*: *Answer model endpoint* (base URL with its path, for example `https://api.example.com/v1`) and *Answer model*. Its API key is the `LLM_API_KEY` variable of the Odoo server, never stored in the database. Embeddings always stay on the *Inference server* (changing the embedding model requires re-indexing). With a hosted provider, the questions and the data read by the assistant leave the instance. The prompts and the tool calling are tuned on `gemma4:26b`: another model must be checked with the benchmarks before use.
+An administrator can point the answers at any OpenAI-compatible endpoint (vLLM, a hosted provider) in *MIRO AI > Settings*: *Answer model endpoint* (base URL with its path, for example `https://api.example.com/v1`) and *Answer model*. Its API key is the masked *Answer model API key* field (stored in the database, so it is in the backups: use a key limited to this usage), else the `LLM_API_KEY` variable of the Odoo server. Embeddings always stay on the *Inference server* (changing the embedding model requires re-indexing). With a hosted provider, the questions and the data read by the assistant leave the instance. The prompts and the tool calling are tuned on `gemma4:26b`: another model must be checked with the benchmarks before use.
 
 
 ## Complete Setup Guide (New Machine)
@@ -322,7 +322,7 @@ The system mode runs one agent loop over the typed, read-only ORM tools (`fields
 | Variable | Required | Default | Description |
 |---|---|---|---|
 | `OLLAMA_HOST` | Outside Odoo only | none | Ollama server address for scripts and benchmarks; inside Odoo the address comes from *MIRO AI > Settings* |
-| `LLM_API_KEY` | For a hosted answer endpoint | `ollama` | API key sent to the endpoint that answers the questions (*Answer model endpoint* setting, else the inference server); Ollama ignores it |
+| `LLM_API_KEY` | No | `ollama` | Fallback of the *Answer model API key* setting, and the key of scripts run outside Odoo; Ollama ignores it |
 | `ODOO_SOURCE_PATH` | No | the installed `odoo` package | Odoo source checkout (set only outside Odoo); the answer verifier reads the native ORM method names from `odoo/models.py` |
 | `ODOO_URL` | Benchmarks and manual checks only | `http://localhost:8069` | Address of the instance they target |
 | `ODOO_DB` | Benchmarks and scripts only | none | Database they target; a user request always uses its own database |

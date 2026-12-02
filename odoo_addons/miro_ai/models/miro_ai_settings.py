@@ -39,7 +39,12 @@ class MiroAiSettings(models.Model):
         string='Answer model endpoint',
         help='Base URL, with its path, of an OpenAI-compatible endpoint (vLLM, a hosted provider...) that answers the '
              'questions instead of the inference server, for example https://api.example.com/v1. '
-             'Its API key is the LLM_API_KEY variable of the Odoo server. Embeddings stay on the inference server.'
+             'Embeddings stay on the inference server.'
+    )
+    llm_api_key = fields.Char(
+        string='Answer model API key',
+        help='API key sent to the answer model endpoint. It is stored in the database, so it is in the backups: '
+             'use a key limited to this usage. Empty: the LLM_API_KEY variable of the Odoo server.'
     )
     llm_model = fields.Char(
         string='Answer model',

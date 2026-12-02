@@ -5,7 +5,7 @@ Outside Odoo (scripts, benchmarks) nothing is bound and the values of settings.p
 
 from contextlib import contextmanager
 from contextvars import ContextVar
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from .settings import require_inference_server
 
@@ -15,6 +15,7 @@ class RuntimeConfig:
     inference_host: str = ''
     llm_base_url: str = ''
     llm_model: str = ''
+    llm_api_key: str = field(default='', repr=False)
     trace_enabled: bool | None = None
 
     @classmethod
@@ -23,6 +24,7 @@ class RuntimeConfig:
             inference_host=settings.inference_host or '',
             llm_base_url=settings.llm_base_url or '',
             llm_model=settings.llm_model or '',
+            llm_api_key=settings.llm_api_key or '',
             trace_enabled=settings.reasoning_trace_enabled,
         )
 
@@ -52,6 +54,10 @@ def llm_url(default):
 
 def llm_model(default):
     return _current.get().llm_model or default
+
+
+def llm_key(default):
+    return _current.get().llm_api_key or default
 
 
 def trace_enabled(default):

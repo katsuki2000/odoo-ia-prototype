@@ -606,7 +606,17 @@ msgstr ""
 
 #. module: miro_ai
 #: model:ir.model.fields,help:miro_ai.field_miro_ai_settings__llm_base_url
-msgid "Base URL, with its path, of an OpenAI-compatible endpoint (vLLM, a hosted provider...) that answers the questions instead of the inference server, for example https://api.example.com/v1. Its API key is the LLM_API_KEY variable of the Odoo server. Embeddings stay on the inference server."
+msgid "Base URL, with its path, of an OpenAI-compatible endpoint (vLLM, a hosted provider...) that answers the questions instead of the inference server, for example https://api.example.com/v1. Embeddings stay on the inference server."
+msgstr ""
+
+#. module: miro_ai
+#: model:ir.model.fields,field_description:miro_ai.field_miro_ai_settings__llm_api_key
+msgid "Answer model API key"
+msgstr ""
+
+#. module: miro_ai
+#: model:ir.model.fields,help:miro_ai.field_miro_ai_settings__llm_api_key
+msgid "API key sent to the answer model endpoint. It is stored in the database, so it is in the backups: use a key limited to this usage. Empty: the LLM_API_KEY variable of the Odoo server."
 msgstr ""
 
 #. module: miro_ai

@@ -1,6 +1,6 @@
 """LLM client factory and the single call site for chat completions."""
 
-from ..config.runtime import llm_model, llm_url
+from ..config.runtime import llm_key, llm_model, llm_url
 from ..config.settings import (
     LLM_BASE_URL,
     LLM_MODEL,
@@ -21,7 +21,7 @@ def get_chat_llm(
     return ChatOpenAI(
         model=llm_model(LLM_MODEL),
         base_url=llm_url(LLM_BASE_URL),
-        api_key=LLM_API_KEY,
+        api_key=llm_key(LLM_API_KEY),
         temperature=temperature,
         max_tokens=max_tokens,
         max_retries=LLM_MAX_RETRIES,

@@ -58,11 +58,21 @@ def test_the_model_of_the_administrator_wins_over_the_default():
 
 
 def test_the_chat_client_uses_the_bound_endpoint_model_and_key():
-    config = RuntimeConfig(llm_base_url="https://api.example.com/v1", llm_model="other-model")
-    with runtime_config(config), patch("engine.core.llm.LLM_API_KEY", "secret"):
+    config = RuntimeConfig(llm_base_url="https://api.example.com/v1", llm_model="other-model", llm_api_key="secret")
+    with runtime_config(config):
         client = get_chat_llm(temperature=0.0)
     assert (client.openai_api_base, client.model_name) == ("https://api.example.com/v1", "other-model")
     assert client.openai_api_key.get_secret_value() == "secret"
+
+
+def test_the_environment_key_applies_when_the_settings_have_none():
+    with patch("engine.core.llm.LLM_API_KEY", "from-env"), \
+         runtime_config(RuntimeConfig(llm_base_url="https://api.example.com/v1")):
+        assert get_chat_llm(temperature=0.0).openai_api_key.get_secret_value() == "from-env"
+
+
+def test_the_api_key_is_not_shown_when_the_configuration_is_printed():
+    assert "secret" not in repr(RuntimeConfig(llm_api_key="secret"))
 
 
 def test_the_configuration_does_not_leak_into_another_context():
@@ -86,6 +96,8 @@ def test_the_trace_logger_follows_the_bound_setting(tmp_path, monkeypatch):
 
 def test_the_configuration_is_built_from_the_addon_settings():
     settings = SimpleNamespace(
-        inference_host=False, llm_base_url="https://api.example.com/v1", llm_model=False, reasoning_trace_enabled=True)
+        inference_host=False, llm_base_url="https://api.example.com/v1", llm_model=False, llm_api_key="secret",
+        reasoning_trace_enabled=True)
     assert RuntimeConfig.from_settings(settings) == RuntimeConfig(
-        inference_host="", llm_base_url="https://api.example.com/v1", llm_model="", trace_enabled=True)
+        inference_host="", llm_base_url="https://api.example.com/v1", llm_model="", llm_api_key="secret",
+        trace_enabled=True)
