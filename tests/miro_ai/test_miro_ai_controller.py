@@ -31,7 +31,8 @@ class _FakeEnv:
             return self.log
         if model == "miro.ai.settings":
             settings = types.SimpleNamespace(
-                request_timeout=self.timeout, inference_host="http://llm:11434", reasoning_trace_enabled=False)
+                request_timeout=self.timeout, inference_host="http://llm:11434", llm_base_url="https://api.example.com/v1",
+                llm_model="other-model", reasoning_trace_enabled=False)
             return types.SimpleNamespace(sudo=lambda: types.SimpleNamespace(get_active_settings=lambda: settings))
         if model == "ir.model":
             return types.SimpleNamespace(_get=lambda name: types.SimpleNamespace(name="Contact"))
@@ -116,7 +117,8 @@ def test_the_question_carries_the_configuration_entered_by_the_administrator(mai
     _wait_until_finished(main, _ask(main)["job_id"])
 
     config = calls[0][7]
-    assert (config.inference_host, config.trace_enabled) == ("http://llm:11434", False)
+    assert (config.inference_host, config.llm_base_url, config.llm_model, config.trace_enabled) == (
+        "http://llm:11434", "https://api.example.com/v1", "other-model", False)
 
 
 def test_the_interface_language_falls_back_on_the_language_of_the_user(main, env, monkeypatch):

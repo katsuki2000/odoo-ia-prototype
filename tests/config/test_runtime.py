@@ -4,7 +4,7 @@ from unittest.mock import patch
 
 import pytest
 
-from engine.config.runtime import RuntimeConfig, inference_url, runtime_config, trace_enabled
+from engine.config.runtime import RuntimeConfig, inference_url, llm_model, llm_url, runtime_config, trace_enabled
 from engine.core.llm import get_chat_llm
 from engine.core.session.reasoning_trace_logger import ReasoningTraceLogger
 from engine.document_rag.vectorstore.embedding_functions import resolve_embedding_function
@@ -32,6 +32,39 @@ def test_the_bound_server_drives_the_chat_client_and_the_embeddings():
         assert resolve_embedding_function().endpoint == "http://llm:11434/v1/embeddings"
 
 
+def test_the_answer_endpoint_wins_over_the_inference_server_for_answers_only():
+    config = RuntimeConfig(inference_host="http://llm:11434", llm_base_url="https://api.example.com/v1")
+    with runtime_config(config):
+        assert llm_url("") == "https://api.example.com/v1"
+        assert inference_url("") == "http://llm:11434/v1"
+
+
+def test_the_answers_fall_back_to_the_inference_server_without_an_endpoint():
+    with runtime_config(RuntimeConfig(inference_host="http://llm:11434")):
+        assert llm_url("") == "http://llm:11434/v1"
+
+
+def test_an_answer_endpoint_alone_is_enough_to_answer():
+    with runtime_config(RuntimeConfig(llm_base_url="https://api.example.com/v1")):
+        assert llm_url("") == "https://api.example.com/v1"
+        with pytest.raises(ValueError, match="No inference server configured"):
+            inference_url("")
+
+
+def test_the_model_of_the_administrator_wins_over_the_default():
+    assert llm_model("default-model") == "default-model"
+    with runtime_config(RuntimeConfig(llm_model="other-model")):
+        assert llm_model("default-model") == "other-model"
+
+
+def test_the_chat_client_uses_the_bound_endpoint_model_and_key():
+    config = RuntimeConfig(llm_base_url="https://api.example.com/v1", llm_model="other-model")
+    with runtime_config(config), patch("engine.core.llm.LLM_API_KEY", "secret"):
+        client = get_chat_llm(temperature=0.0)
+    assert (client.openai_api_base, client.model_name) == ("https://api.example.com/v1", "other-model")
+    assert client.openai_api_key.get_secret_value() == "secret"
+
+
 def test_the_configuration_does_not_leak_into_another_context():
     with runtime_config(RuntimeConfig(inference_host="http://llm:11434")):
         assert contextvars.Context().run(inference_url, "http://env:11434/v1") == "http://env:11434/v1"
@@ -52,5 +85,7 @@ def test_the_trace_logger_follows_the_bound_setting(tmp_path, monkeypatch):
 
 
 def test_the_configuration_is_built_from_the_addon_settings():
-    settings = SimpleNamespace(inference_host=False, reasoning_trace_enabled=True)
-    assert RuntimeConfig.from_settings(settings) == RuntimeConfig(inference_host="", trace_enabled=True)
+    settings = SimpleNamespace(
+        inference_host=False, llm_base_url="https://api.example.com/v1", llm_model=False, reasoning_trace_enabled=True)
+    assert RuntimeConfig.from_settings(settings) == RuntimeConfig(
+        inference_host="", llm_base_url="https://api.example.com/v1", llm_model="", trace_enabled=True)

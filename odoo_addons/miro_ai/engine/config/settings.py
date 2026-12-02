@@ -21,7 +21,7 @@ OLLAMA_HOST = os.getenv('OLLAMA_HOST', '')
 _ollama_url = f'{OLLAMA_HOST}/v1' if OLLAMA_HOST else ''
 LLM_BASE_URL = _ollama_url
 LLM_MODEL = 'gemma4:26b'
-LLM_API_KEY = 'ollama'
+LLM_API_KEY = os.getenv('LLM_API_KEY', 'ollama')
 # 'none' switches reasoning off on models that support it; None keeps the model default.
 RAG_REASONING_EFFORT = 'none'
 RAG_ANSWER_TEMPERATURE = 0.2

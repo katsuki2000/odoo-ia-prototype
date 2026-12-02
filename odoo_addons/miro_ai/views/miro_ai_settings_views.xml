@@ -15,6 +15,8 @@
                     </div>
                     <group string="Answers">
                         <field name="inference_host" placeholder="http://inference-server:11434"/>
+                        <field name="llm_base_url" placeholder="https://api.example.com/v1"/>
+                        <field name="llm_model"/>
                         <field name="request_timeout"/>
                     </group>
                     <group string="Google Drive documents">

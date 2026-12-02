@@ -13,11 +13,18 @@ from .settings import require_inference_server
 @dataclass(frozen=True)
 class RuntimeConfig:
     inference_host: str = ''
+    llm_base_url: str = ''
+    llm_model: str = ''
     trace_enabled: bool | None = None
 
     @classmethod
     def from_settings(cls, settings):
-        return cls(inference_host=settings.inference_host or '', trace_enabled=settings.reasoning_trace_enabled)
+        return cls(
+            inference_host=settings.inference_host or '',
+            llm_base_url=settings.llm_base_url or '',
+            llm_model=settings.llm_model or '',
+            trace_enabled=settings.reasoning_trace_enabled,
+        )
 
 
 _current = ContextVar('runtime_config', default=RuntimeConfig())
@@ -36,6 +43,15 @@ def inference_url(default):
     """OpenAI-compatible base URL of the administrator's server, else `default`; refuses an empty address."""
     host = _current.get().inference_host
     return require_inference_server(f'{host}/v1' if host else default)
+
+
+def llm_url(default):
+    """Base URL of the OpenAI-compatible endpoint answering the questions: the administrator's LLM endpoint, else the inference server."""
+    return _current.get().llm_base_url or inference_url(default)
+
+
+def llm_model(default):
+    return _current.get().llm_model or default
 
 
 def trace_enabled(default):

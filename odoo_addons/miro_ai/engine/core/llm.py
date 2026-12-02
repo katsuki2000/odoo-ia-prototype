@@ -1,6 +1,6 @@
 """LLM client factory and the single call site for chat completions."""
 
-from ..config.runtime import inference_url
+from ..config.runtime import llm_model, llm_url
 from ..config.settings import (
     LLM_BASE_URL,
     LLM_MODEL,
@@ -16,11 +16,11 @@ def get_chat_llm(
     max_tokens: int | None = None,
     reasoning_effort: str | None = None,
 ):
-    """Build the chat client for the configured Ollama server (OpenAI-compatible API)."""
+    """Build the chat client for the configured OpenAI-compatible endpoint (Ollama, vLLM or a hosted provider)."""
     from langchain_openai import ChatOpenAI
     return ChatOpenAI(
-        model=LLM_MODEL,
-        base_url=inference_url(LLM_BASE_URL),
+        model=llm_model(LLM_MODEL),
+        base_url=llm_url(LLM_BASE_URL),
         api_key=LLM_API_KEY,
         temperature=temperature,
         max_tokens=max_tokens,

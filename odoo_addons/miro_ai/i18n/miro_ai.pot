@@ -596,7 +596,27 @@ msgstr ""
 
 #. module: miro_ai
 #: model:ir.model.fields,help:miro_ai.field_miro_ai_settings__inference_host
-msgid "Address of the Ollama or vLLM server used for answers and embeddings, for example http://inference-server:11434 (no path). Empty: the assistant cannot answer."
+msgid "Address of the Ollama or vLLM server used for embeddings and, unless an answer model endpoint is set, for answers, for example http://inference-server:11434 (no path). Empty: the documents cannot be indexed or searched."
+msgstr ""
+
+#. module: miro_ai
+#: model:ir.model.fields,field_description:miro_ai.field_miro_ai_settings__llm_base_url
+msgid "Answer model endpoint"
+msgstr ""
+
+#. module: miro_ai
+#: model:ir.model.fields,help:miro_ai.field_miro_ai_settings__llm_base_url
+msgid "Base URL, with its path, of an OpenAI-compatible endpoint (vLLM, a hosted provider...) that answers the questions instead of the inference server, for example https://api.example.com/v1. Its API key is the LLM_API_KEY variable of the Odoo server. Embeddings stay on the inference server."
+msgstr ""
+
+#. module: miro_ai
+#: model:ir.model.fields,field_description:miro_ai.field_miro_ai_settings__llm_model
+msgid "Answer model"
+msgstr ""
+
+#. module: miro_ai
+#: model:ir.model.fields,help:miro_ai.field_miro_ai_settings__llm_model
+msgid "Name of the model on the endpoint above or on the inference server. Empty: the default model of the addon."
 msgstr ""
 
 #. module: miro_ai
@@ -622,4 +642,9 @@ msgstr ""
 #. module: miro_ai
 #: model:ir.model.constraint,message:miro_ai.constraint_miro_ai_settings_inference_host_format
 msgid "The inference server must be an address such as http://host:11434, without a path."
+msgstr ""
+
+#. module: miro_ai
+#: model:ir.model.constraint,message:miro_ai.constraint_miro_ai_settings_llm_base_url_format
+msgid "The answer model endpoint must be a URL starting with http:// or https://."
 msgstr ""

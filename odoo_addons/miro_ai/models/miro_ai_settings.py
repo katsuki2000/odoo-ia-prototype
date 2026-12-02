@@ -31,8 +31,19 @@ class MiroAiSettings(models.Model):
 
     inference_host = fields.Char(
         string='Inference server',
-        help='Address of the Ollama or vLLM server used for answers and embeddings, for example '
-             'http://inference-server:11434 (no path). Empty: the assistant cannot answer.'
+        help='Address of the Ollama or vLLM server used for embeddings and, unless an answer model endpoint is set, '
+             'for answers, for example http://inference-server:11434 (no path). '
+             'Empty: the documents cannot be indexed or searched.'
+    )
+    llm_base_url = fields.Char(
+        string='Answer model endpoint',
+        help='Base URL, with its path, of an OpenAI-compatible endpoint (vLLM, a hosted provider...) that answers the '
+             'questions instead of the inference server, for example https://api.example.com/v1. '
+             'Its API key is the LLM_API_KEY variable of the Odoo server. Embeddings stay on the inference server.'
+    )
+    llm_model = fields.Char(
+        string='Answer model',
+        help='Name of the model on the endpoint above or on the inference server. Empty: the default model of the addon.'
     )
     reasoning_trace_enabled = fields.Boolean(
         string='Reasoning trace',
@@ -63,6 +74,8 @@ class MiroAiSettings(models.Model):
          'The retention period must be at least 1 day.'),
         ('inference_host_format', "CHECK(inference_host IS NULL OR inference_host ~ '^https?://[^\\s/]+$')",
          'The inference server must be an address such as http://host:11434, without a path.'),
+        ('llm_base_url_format', "CHECK(llm_base_url IS NULL OR llm_base_url ~ '^https?://[^\\s]+$')",
+         'The answer model endpoint must be a URL starting with http:// or https://.'),
     ]
 
     @api.model_create_multi
