@@ -130,8 +130,10 @@ limit_time_real_cron = 3600
 
 *(Replace `<path-to-this-repository>` with the absolute path where you cloned this repository.)*
 
-- `workers = 0` is required: pending answers, conversations, attached files and the writer of the vector index live in the memory of one process.
-- `limit_time_real_cron` bounds one pass of the Drive synchronization. Without it, Odoo applies `limit_time_real` (120 s) and restarts the server during a long first indexing.
+- The questions are answered by the scheduled action *MIRO AI: answer the questions*, in a cron worker, never in the HTTP workers: each question is recorded, wakes that action, and the browser polls the answer from the database. Keep `max_cron_threads` at 1 or more (default 2). One copy of the action answers one question at a time; to answer several at once, duplicate the action and raise `max_cron_threads` by as many, so the other scheduled actions (Drive synchronization, mail queue) keep a thread.
+- A question is marked running before it is answered: if its cron worker is stopped, that question is reported as too slow to its user and never answered twice.
+- With `workers = 0` the vector index can be a local folder. With `workers > 0`, set the *Vector store server* in *MIRO AI > Settings*: the cron workers and the HTTP workers are separate processes that must read the same index.
+- `limit_time_real_cron` bounds one pass of a scheduled action: the Drive synchronization and the answer to one question. Without it, Odoo applies `limit_time_real` (120 s), which can stop a long first indexing or a slow answer; keep it above the *Maximum response time* of the settings.
 - Use one database per instance: the vector index and the conversations are not separated by database.
 
 ### Step 7 : Verify the custom Odoo modules
@@ -165,6 +167,8 @@ The documents live in the approved Google Drive folders (subfolders included; PD
 A copied addon no longer finds the `.env` of this repository: what varies per deployment is entered in *MIRO AI > Settings* (inference server address, Drive folder IDs and approval, path of the Google credentials file, reasoning trace).
 
 Keep the Google credentials file outside the repository and the addon. Only root and the Odoo user should read it.
+
+The reasoning trace is off by default: when an administrator turns it on, it writes question previews, tool arguments and excerpts of the data read, one file per day in `reasoning_trace/`, and the daily cleanup deletes the files older than the *Log retention*, like the history.
 
 The addon never writes inside its own folder. The ChromaDB index, the ingestion log and the reasoning trace go to `$XDG_DATA_HOME/miro_ai` (`~/.local/share/miro_ai`), which the Odoo user must be able to write. To move the ChromaDB index, give the Odoo service `CHROMA_PATH`, for instance with systemd:
 
@@ -202,8 +206,15 @@ The tests run in the same virtual environment as Odoo:
 ```bash
 source ~/odoo-17.0/.venv/bin/activate
 cd ~/odoo-ia-prototype
-pip install -r requirements-dev.txt
+pip install -r requirements-test.txt
 pytest tests -m "not integration"
+```
+
+`pytest` runs the engine and the addon with a stubbed Odoo. The tests of the addon inside a real Odoo (access rules, answer cron, ORM connector, HTTP routes) run on a disposable database:
+
+```bash
+cd ~/odoo-17.0
+python odoo-bin -c odoo.conf -d miro_ai_test -i miro_ai --test-enable --test-tags /miro_ai --stop-after-init --http-port 8099
 ```
 
 ---
@@ -235,7 +246,7 @@ odoo-ia-prototype/
 │   │   │   │   ├── base_methods.py         #     Known ORM method registry
 │   │   │   │   ├── context.py              #     Verification context
 │   │   │   │   └── sentence_bounds.py      #     Sentence boundary detection
-│   │   │   ├── session/                    #   Conversations, background jobs, reasoning traces
+│   │   │   ├── session/                    #   Reasoning traces
 │   │   │   ├── evidence.py                 #   Observation evidence collection
 │   │   │   ├── llm.py                      #   LLM client factory
 │   │   │   ├── schemas.py                  #   Core data schemas
@@ -308,7 +319,7 @@ odoo-ia-prototype/
 │   └── contexte.txt                #   Work log
 ├── .github/workflows/ci.yml        # CI pipeline
 ├── .env.example                    # Template for deployment-specific values
-└── requirements-dev.txt            # Dev, test and evaluation dependencies
+└── requirements-test.txt           # Dev, test and evaluation dependencies
 ```
 
 The system mode runs one agent loop over the typed, read-only ORM tools (`fields_get`, `search`, `read`, `search_read`, `search_count`, `read_group`, `name_search`); reads run under the requester's identity, so an instruction injected in a question cannot widen access, and out-of-scope questions get the fixed refusal from the prompt. The documentary path remains a separate RAG route.
@@ -344,6 +355,7 @@ The system mode runs one agent loop over the typed, read-only ORM tools (`fields
 | MIRO AI button not visible in Odoo | Module not loaded or browser cache | Run `python odoo-bin -c odoo.conf -d odoo-dev -u miro_ai --stop-after-init` and refresh with Ctrl+F5 |
 | A document added to Google Drive is not found | The next synchronization has not run yet or the Drive settings or credentials are missing | Wait, or run the scheduled action manually, and check the Odoo log |
 | Odoo restarts during the first indexing | A cron pass exceeded the time limit | Raise `limit_time_real_cron` (Step 6) |
+| Every question ends as too slow | No cron worker answers them (`max_cron_threads = 0`, the action is archived) or the queue is long | Check *MIRO AI: answer the questions* in the scheduled actions and `max_cron_threads` (Step 6) |
 
 ---
 

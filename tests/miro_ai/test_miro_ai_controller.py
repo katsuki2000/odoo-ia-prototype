@@ -1,8 +1,6 @@
 import importlib
 import importlib.machinery
 import sys
-import threading
-import time
 import types
 from pathlib import Path
 from unittest.mock import MagicMock
@@ -12,15 +10,58 @@ import pytest
 ADDON = Path(__file__).resolve().parents[2] / "odoo_addons/miro_ai"
 
 
+class _Log:
+    """One request of the history, with the behaviour of `miro.ai.log` the controller relies on."""
+
+    def __init__(self, uid, question, session_id, company_id, source_mode, language):
+        self.uid, self.question, self.session_id = uid, question, session_id
+        self.company_id, self.source_mode, self.language = company_id, source_mode, language
+        self.state, self.answer, self.sources, self.metadata, self.elapsed = "pending", None, None, None, 5
+
+    def _finish(self, answer, sources=None, metadata=None, state="success"):
+        if self.state in ("pending", "running"):
+            self.answer, self.sources, self.metadata, self.state = answer, sources, metadata, state
+
+    def _expire_if_too_slow(self, timeout):
+        if self.state in ("pending", "running") and self.elapsed > timeout * 1000:
+            self._finish(f"The server did not answer within {timeout} s", state="error")
+        return self.state not in ("pending", "running")
+
+    def _displayed_answer(self):
+        return self.answer
+
+
+class _Logs:
+    def __init__(self, env):
+        self.env, self.records, self.max_pending = env, {}, None
+
+    def __bool__(self):
+        return False
+
+    def _queue_is_full(self, max_pending):
+        self.max_pending = max_pending
+        return sum(log.state in ("pending", "running") for log in self.records.values()) >= self.env.queue_size
+
+    def _start(self, question, session_id, company_id, source_mode, language):
+        log_id = len(self.records) + 1
+        self.records[log_id] = _Log(self.env.uid, question, session_id, company_id, source_mode, language)
+        return log_id
+
+    def search(self, domain):
+        log = self.records.get(domain[0][2])
+        return log if log is not None and log.uid == self.env.uid else None
+
+
 class _FakeEnv:
     def __init__(self):
         self.uid = 7
-        self.cr = types.SimpleNamespace(dbname="prod_db")
         self.context = {"lang": "fr_FR"}
         self.user = types.SimpleNamespace(lang="en_US", company_ids=types.SimpleNamespace(ids=[4, 2]))
         self.company = types.SimpleNamespace(id=4)
-        self.log = MagicMock()
+        self.logs = _Logs(self)
+        self.attachments = MagicMock()
         self.timeout = 30
+        self.queue_size = 20
         self.readable_models = {"res.partner"}
 
     def __contains__(self, model):
@@ -28,11 +69,11 @@ class _FakeEnv:
 
     def __getitem__(self, model):
         if model == "miro.ai.log":
-            return self.log
+            return self.logs
+        if model == "miro.ai.attachment":
+            return self.attachments
         if model == "miro.ai.settings":
-            settings = types.SimpleNamespace(
-                request_timeout=self.timeout, inference_host="http://llm:11434", llm_base_url="https://api.example.com/v1",
-                llm_model="other-model", llm_api_key="secret", reasoning_trace_enabled=False)
+            settings = types.SimpleNamespace(request_timeout=self.timeout)
             return types.SimpleNamespace(sudo=lambda: types.SimpleNamespace(get_active_settings=lambda: settings))
         if model == "ir.model":
             return types.SimpleNamespace(_get=lambda name: types.SimpleNamespace(name="Contact"))
@@ -52,9 +93,8 @@ def main():
         odoo.http.request = types.SimpleNamespace()
         package = types.ModuleType("miro_ai")
         package.__path__ = [str(ADDON)]
-        patch.setitem(sys.modules, "odoo", odoo)
-        patch.setitem(sys.modules, "odoo.http", odoo.http)
-        patch.setitem(sys.modules, "miro_ai", package)
+        for name, module in {"odoo": odoo, "odoo.http": odoo.http, "miro_ai": package}.items():
+            patch.setitem(sys.modules, name, module)
         yield importlib.import_module("miro_ai.controllers.main")
         for name in [name for name in sys.modules if name.startswith("miro_ai.")]:
             del sys.modules[name]
@@ -63,20 +103,7 @@ def main():
 @pytest.fixture
 def env(main):
     main.request.env = _FakeEnv()
-    main.ask_jobs = type(main.ask_jobs)(workers=2, max_pending=1, ttl_seconds=60)
     return main.request.env
-
-
-def _response(main, **fields):
-    schemas = sys.modules["miro_ai.engine.core.schemas"]
-    return schemas.AssistantResponse(**{"answer": "Il y a 4 partenaires.", "confidence": 0.9, **fields})
-
-
-def _wait_until_finished(main, job_id, uid=7):
-    deadline = time.monotonic() + 5
-    while main.ask_jobs.get(job_id, uid).status == "pending":
-        assert time.monotonic() < deadline
-        time.sleep(0.01)
 
 
 def _ask(main, **overrides):
@@ -92,6 +119,7 @@ def test_the_company_is_the_one_active_in_the_web_client_when_it_is_the_users_ow
 @pytest.mark.parametrize("arguments", [{"question": "  "}, {"question": None}])
 def test_an_empty_question_is_not_started(main, env, arguments):
     assert _ask(main, **arguments) == {"answer": "Please ask a question.", "sources": []}
+    assert env.logs.records == {}
 
 
 @pytest.mark.parametrize("source_mode", [None, "", "autre"])
@@ -99,78 +127,63 @@ def test_the_source_must_be_one_of_the_two_modes(main, env, source_mode):
     assert _ask(main, source_mode=source_mode) == {"answer": "Please choose a source.", "sources": []}
 
 
-def test_the_question_runs_under_the_identity_of_the_requester(main, env, monkeypatch):
-    calls = []
-    monkeypatch.setattr(main, "answer_question", lambda *args: calls.append(args) or _response(main))
-
+def test_the_question_is_recorded_with_its_requester_company_source_and_language(main, env):
     started = _ask(main, company_id=2)
 
-    assert started["session_id"] == "s1"
-    _wait_until_finished(main, started["job_id"])
-    assert [call[:7] for call in calls] == [("how?", "s1", "system", 7, 2, "fr_FR", "prod_db")]
+    assert started == {"job_id": 1, "session_id": "s1"}
+    log = env.logs.records[1]
+    assert (log.uid, log.question, log.company_id, log.source_mode, log.language) == (7, "how?", 2, "system", "fr_FR")
 
 
-def test_the_question_carries_the_configuration_entered_by_the_administrator(main, env, monkeypatch):
-    calls = []
-    monkeypatch.setattr(main, "answer_question", lambda *args: calls.append(args) or _response(main))
-
-    _wait_until_finished(main, _ask(main)["job_id"])
-
-    config = calls[0][7]
-    assert (config.inference_host, config.llm_base_url, config.llm_model, config.llm_api_key, config.trace_enabled) == (
-        "http://llm:11434", "https://api.example.com/v1", "other-model", "secret", False)
-
-
-def test_the_interface_language_falls_back_on_the_language_of_the_user(main, env, monkeypatch):
-    calls = []
-    monkeypatch.setattr(main, "answer_question", lambda *args: calls.append(args) or _response(main))
+def test_the_interface_language_falls_back_on_the_language_of_the_user(main, env):
     env.context = {}
 
-    _wait_until_finished(main, _ask(main)["job_id"])
+    _ask(main)
 
-    assert calls[0][5] == "en_US"
+    assert env.logs.records[1].language == "en_US"
 
 
-def test_a_session_is_created_when_the_client_sends_none(main, env, monkeypatch):
-    monkeypatch.setattr(main, "answer_question", lambda *args: _response(main))
-
+def test_a_session_is_created_when_the_client_sends_none(main, env):
     assert _ask(main, session_id=None)["session_id"].startswith("odoo_session_7_")
 
 
-def test_a_busy_assistant_says_so_and_the_refusal_is_logged(main, env, monkeypatch):
-    release = threading.Event()
-    monkeypatch.setattr(main, "answer_question", lambda *args: release.wait(5) and _response(main))
+def test_a_full_queue_refuses_the_question_without_recording_it(main, env):
+    env.queue_size = 1
     _ask(main)
 
     refused = _ask(main)
-    release.set()
 
     assert refused["answer"].startswith("The assistant is busy")
-    assert env.log.log_query.call_args.kwargs["state"] == "error"
+    assert list(env.logs.records) == [1]
+    assert env.logs.max_pending == sys.modules["miro_ai.engine.config.settings"].ASK_JOB_MAX_PENDING
 
 
-def test_the_answer_of_a_finished_job_is_returned_and_logged(main, env, monkeypatch):
-    schemas = sys.modules["miro_ai.engine.core.schemas"]
-    evidence = sys.modules["miro_ai.engine.core.evidence"]
-    read = evidence.make_evidence(
-        evidence.EvidenceSourceType.ORM, "4 partners", "orm_runtime.search_count",
-        scope={"method": "search_count", "model": "res.partner", "request": {"model": "res.partner", "domain": []}})
-    answer = _response(
-        main, route="system", ocr_warning=True, evidence_dossier=[read],
-        sources=[schemas.SourceReference(source="a.pdf", doc_type="pdf", title="a", snippet="s")])
-    monkeypatch.setattr(main, "answer_question", lambda *args: answer)
+def test_a_request_is_pending_until_the_timeout_then_reported_as_too_slow(main, env):
     job_id = _ask(main)["job_id"]
-    _wait_until_finished(main, job_id)
+    controller = main.MiroAiController()
 
-    payload = main.MiroAiController().ask_result(job_id=job_id, session_id="s1")
+    assert controller.ask_result(job_id=job_id) == {"status": "pending"}
+    env.logs.records[job_id].state = "running"
+    assert controller.ask_result(job_id=job_id) == {"status": "pending"}
+    env.timeout = 0
+    slow = controller.ask_result(job_id=job_id)
 
-    assert payload["answer"].startswith("Il y a 4 partenaires.\n\nWarning: this information comes from a scanned")
-    assert payload["sources"][0]["source"] == "a.pdf"
+    assert slow["answer"].startswith("The server did not answer within 0 s")
+    assert env.logs.records[job_id].state == "error"
+
+
+def test_the_answer_of_a_finished_request_is_returned_with_its_checked_link(main, env):
+    job_id = _ask(main)["job_id"]
+    env.logs.records[job_id]._finish(
+        "Il y a 4 partenaires.", sources=[{"source": "a.pdf"}],
+        metadata={"route": "system", "confidence": 0.9, "verify_link": {"model": "res.partner", "domain": []}})
+
+    payload = main.MiroAiController().ask_result(job_id=job_id)
+
+    assert payload["answer"] == "Il y a 4 partenaires."
+    assert payload["sources"] == [{"source": "a.pdf"}]
     assert (payload["route"], payload["confidence"], payload["session_id"]) == ("system", 0.9, "s1")
     assert payload["verify_link"] == {"model": "res.partner", "label": "Contact", "domain": []}
-    logged = env.log.log_query.call_args.kwargs
-    assert (logged["question"], logged["state"], logged["session_id"]) == ("how?", "success", "s1")
-    assert logged["metadata"]["route"] == "system"
 
 
 def test_the_link_is_dropped_when_the_user_may_not_read_the_model(main, env):
@@ -179,61 +192,38 @@ def test_the_link_is_dropped_when_the_user_may_not_read_the_model(main, env):
     assert main._checked_verify_link(None) is None
 
 
-def test_a_job_is_pending_until_the_timeout_then_reported_as_too_slow(main, env, monkeypatch):
-    release = threading.Event()
-    monkeypatch.setattr(main, "answer_question", lambda *args: release.wait(5) and _response(main))
+def test_a_failed_answer_returns_its_message(main, env):
     job_id = _ask(main)["job_id"]
-    controller = main.MiroAiController()
+    env.logs.records[job_id]._finish("The assistant is temporarily unavailable.", state="error")
 
-    assert controller.ask_result(job_id=job_id, session_id="s1") == {"status": "pending"}
-    env.timeout = 0
-    time.sleep(0.01)
-    slow = controller.ask_result(job_id=job_id, session_id="s1")
-    release.set()
+    result = main.MiroAiController().ask_result(job_id=job_id)
 
-    assert slow["answer"].startswith("The server did not answer within 0 s")
-    assert env.log.log_query.call_args.kwargs["state"] == "error"
+    assert result == {"answer": "The assistant is temporarily unavailable.", "sources": []}
 
 
-def test_a_failed_job_is_reported_as_unavailable_and_logged(main, env, monkeypatch):
-    def failing(*args):
-        raise ConnectionError("inference server down")
-
-    monkeypatch.setattr(main, "answer_question", failing)
-    job_id = _ask(main)["job_id"]
-    _wait_until_finished(main, job_id)
-
-    result = main.MiroAiController().ask_result(job_id=job_id, session_id="s1")
-
-    assert result["answer"].startswith("The assistant is temporarily unavailable")
-    assert env.log.log_query.call_args.kwargs["state"] == "error"
-
-
-@pytest.mark.parametrize("job_id", [None, "unknown", ["list"]])
-def test_an_unknown_job_is_no_longer_available(main, env, job_id):
-    result = main.MiroAiController().ask_result(job_id=job_id, session_id="s1")
+@pytest.mark.parametrize("job_id", [None, "1", 99, ["list"]])
+def test_an_unknown_request_is_no_longer_available(main, env, job_id):
+    result = main.MiroAiController().ask_result(job_id=job_id)
 
     assert result["answer"].startswith("This answer is no longer available")
 
 
-def test_the_job_of_another_user_looks_unknown(main, env, monkeypatch):
-    monkeypatch.setattr(main, "answer_question", lambda *args: _response(main))
+def test_the_request_of_another_user_looks_unknown(main, env):
     job_id = _ask(main)["job_id"]
     env.uid = 8
 
-    assert main.MiroAiController().ask_result(job_id=job_id, session_id="s1")["answer"].startswith("This answer")
+    assert main.MiroAiController().ask_result(job_id=job_id)["answer"].startswith("This answer")
 
 
-def test_an_attached_file_is_kept_for_its_owner_and_can_be_detached(main, env):
-    store = sys.modules["miro_ai.engine.document_rag.attachments.store"]
+def test_an_attached_file_is_read_then_kept_and_can_be_detached(main, env):
     controller = main.MiroAiController()
 
     attached = controller.attach(session_id="s1", filename="note.txt", content_base64="aGVsbG8=")
 
     assert attached == {"name": "note.txt", "characters": 5, "truncated": False}
-    assert store.attachment_chunks("s1", owner_uid=7)[0]["document"] == "hello"
+    env.attachments._attach.assert_called_once_with("s1", "note.txt", "hello", "")
     assert controller.detach(session_id="s1", name="note.txt") == {}
-    assert store.attachment_chunks("s1", owner_uid=7) == []
+    env.attachments._detach.assert_called_once_with("s1", "note.txt")
 
 
 @pytest.mark.parametrize("filename, content, message", [
@@ -247,11 +237,14 @@ def test_an_unusable_file_is_refused_with_a_message(main, env, filename, content
     assert result["error"].startswith(message)
 
 
+def test_an_attachment_error_without_a_message_falls_back_on_the_generic_one(main, env):
+    assert main._attachment_error_message(ValueError()) == "The file could not be read."
+
+
 def test_too_many_or_too_large_files_are_refused(main, env, monkeypatch):
     controller = main.MiroAiController()
-    settings = sys.modules["miro_ai.engine.config.settings"]
-    for index in range(settings.ATTACHMENT_MAX_PER_SESSION):
-        controller.attach(session_id="s1", filename=f"{index}.txt", content_base64="aGVsbG8=")
+    store = sys.modules["miro_ai.engine.document_rag.attachments.store"]
+    env.attachments._attach.side_effect = store.AttachmentLimitReached("extra.txt")
 
     assert controller.attach(session_id="s1", filename="extra.txt", content_base64="aGVsbG8=") == {
         "error": "Too many files are attached to this conversation."}

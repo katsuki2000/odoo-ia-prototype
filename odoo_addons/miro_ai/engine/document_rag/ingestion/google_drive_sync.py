@@ -6,8 +6,6 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from urllib.error import HTTPError
 
-from filelock import FileLock
-
 from ...config.google_drive import DEFAULT_MAX_FILES
 from ...config.settings import RAG_CHUNK_OVERLAP, RAG_CHUNK_SIZE
 from .document_loader import load_document
@@ -131,10 +129,6 @@ def synchronize_google_drive(client, folder_ids, manager, loader=None, chunk_siz
     result['chunks_deleted'] += deleted
     result['status'] = 'partial' if result['failed'] else 'complete'
     return result
-
-
-def drive_sync_lock(manager):
-    return FileLock(str(manager.db_path / '.google_drive_sync.lock'), timeout=0)
 
 
 def configured_synchronizer(settings, manager):

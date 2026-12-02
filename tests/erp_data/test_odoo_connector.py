@@ -58,12 +58,6 @@ def test_only_read_only_methods_are_allowed(execute, method):
     execute.assert_not_called()
 
 
-def test_the_superuser_is_never_a_requester(execute):
-    with pytest.raises(OdooConnectorError, match="superuser"):
-        OdooConnector(db="test").search(1, "res.partner")
-    execute.assert_not_called()
-
-
 @pytest.mark.parametrize(
     ("method", "args", "expected_message"),
     [
@@ -120,13 +114,15 @@ def test_search_read_count_name_search_dispatch(execute):
 def fake_odoo(monkeypatch):
     """Stand-in for the Odoo modules imported by `_execute`, so the wire format is tested outside Odoo."""
     execute_kw = MagicMock()
+    root = types.ModuleType("odoo")
+    root.SUPERUSER_ID = 1
     fields = types.ModuleType("odoo.fields")
     fields.Date = types.SimpleNamespace(to_string=lambda value: value.strftime("%Y-%m-%d"))
     fields.Datetime = types.SimpleNamespace(to_string=lambda value: value.strftime("%Y-%m-%d %H:%M:%S"))
     model = types.ModuleType("odoo.service.model")
     model.execute_kw = execute_kw
     for name, module in {
-        "odoo": types.ModuleType("odoo"),
+        "odoo": root,
         "odoo.fields": fields,
         "odoo.service": types.ModuleType("odoo.service"),
         "odoo.service.model": model,
@@ -159,3 +155,9 @@ def test_a_value_without_json_form_is_reported_not_returned(fake_odoo):
     fake_odoo.return_value = [{"value": object()}]
     with pytest.raises(TypeError, match="not JSON serializable"):
         odoo_connector._execute("db", 7, "res.partner", "read", [[1]], {})
+
+
+def test_the_superuser_is_never_a_requester(fake_odoo):
+    with pytest.raises(OdooConnectorError, match="superuser"):
+        OdooConnector(db="test").search(1, "res.partner")
+    fake_odoo.assert_not_called()

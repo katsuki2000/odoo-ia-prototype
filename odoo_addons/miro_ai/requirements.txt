@@ -1,7 +1,6 @@
 # Python dependencies of the engine. Install in the Odoo virtualenv: pip install -r odoo_addons/miro_ai/requirements.txt
 # System programs (tesseract-ocr, tesseract-ocr-fra, poppler-utils) are installed with the system package manager.
 chromadb==1.5.9
-filelock==3.29.7
 google-auth>=2.29,<3
 langchain-core==1.4.9
 langchain-openai

@@ -1,6 +1,6 @@
 {
     'name': 'MIRO AI Assistant',
-    'version': '17.0.1.0.4',
+    'version': '17.0.1.0.6',
     'category': 'Productivity/AI',
     'summary': 'Intelligent AI Assistant for Odoo (RAG + ORM)',
     'author': 'RAILALA Mahalahatse',
@@ -8,7 +8,7 @@
     'depends': ['base', 'web'],
     'external_dependencies': {
         'python': [
-            'PIL', 'chromadb', 'docx', 'dotenv', 'filelock', 'google.auth', 'langchain_core', 'langchain_openai',
+            'PIL', 'chromadb', 'docx', 'dotenv', 'google.auth', 'langchain_core', 'langchain_openai',
             'langchain_text_splitters', 'langgraph', 'numpy', 'pdf2image', 'pydantic', 'pypdf', 'pytesseract',
             'rank_bm25', 'requests',
         ],

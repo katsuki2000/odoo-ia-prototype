@@ -47,6 +47,15 @@ def test_log_access_is_read_only_for_users_and_absent_for_administrators():
     assert TECHNICAL_ADMIN not in {row["group_id:id"] for row in rows}
 
 
+def test_every_user_reads_only_their_own_attached_files():
+    root = ElementTree.parse(SECURITY / "miro_ai_security.xml").getroot()
+    [rule] = [record for record in root.iter("record") if record.get("id") == "rule_miro_ai_attachment_user"]
+    assert rule.find("field[@name='domain_force']").text == "[('user_id', '=', user.id)]"
+    with open(SECURITY / "ir.model.access.csv", encoding="utf-8", newline="") as handle:
+        [row] = [row for row in csv.DictReader(handle) if row["model_id:id"] == "model_miro_ai_attachment"]
+    assert (row["perm_read"], row["perm_write"], row["perm_create"], row["perm_unlink"]) == ("1", "0", "0", "0")
+
+
 def test_log_rules_are_updated_with_the_module():
     root = ElementTree.parse(SECURITY / "miro_ai_security.xml").getroot()
     for data in root.findall("data"):

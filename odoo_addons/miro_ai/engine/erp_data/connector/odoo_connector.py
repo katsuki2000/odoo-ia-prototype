@@ -29,9 +29,6 @@ FIELD_ATTRIBUTES = (
 # `searchable` is requested for domain validation only, never shown to the model.
 FIELDS_GET_REQUEST_ATTRIBUTES = FIELD_ATTRIBUTES + ("searchable",)
 
-# Odoo's superuser bypasses every access right: it is never a requester.
-SUPERUSER_ID = 1
-
 
 class OdooConnectorError(Exception):
     """An ORM call was refused by the connector or failed in Odoo."""
@@ -41,9 +38,14 @@ def _execute(db: str, uid: int, model: str, method: str, args: list, kwargs: dic
     """Run one call through Odoo's own RPC code path, without the network, and return it in its JSON wire form.
 
     Odoo is imported here so that this module stays importable outside an Odoo process.
+    The superuser bypasses every access right: it is never a requester.
     """
+    from odoo import SUPERUSER_ID
     from odoo.fields import Date, Datetime
     from odoo.service.model import execute_kw
+
+    if uid == SUPERUSER_ID:
+        raise OdooConnectorError("The Odoo superuser cannot be used as a requester.")
 
     def encode(value):
         if isinstance(value, datetime):
@@ -96,8 +98,6 @@ class OdooConnector:
     ):
         if method not in self._ALLOWED_METHODS:
             raise OdooConnectorError(f"Method {method!r} is not allowed: only read-only ORM methods are permitted.")
-        if uid == SUPERUSER_ID:
-            raise OdooConnectorError("The Odoo superuser cannot be used as a requester.")
         if check_model:
             self._check_whitelist(model)
         kwargs = dict(kwargs or {})

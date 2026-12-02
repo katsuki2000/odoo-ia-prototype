@@ -1,4 +1,4 @@
-"""Append-only JSONL log of the agent's reasoning hops and per-question summaries."""
+"""Append-only JSONL log of the agent's reasoning hops and per-question summaries, one file per day."""
 
 import datetime
 import json
@@ -11,7 +11,8 @@ from typing import Any
 
 from ...config.runtime import trace_enabled
 from ...config.settings import (
-    OBSERVATION_PREVIEW_CHARS, QUESTION_PREVIEW_CHARS, REASONING_TRACE_ENABLED, REASONING_TRACE_PATH)
+    LEGACY_REASONING_TRACE_PATH, OBSERVATION_PREVIEW_CHARS, QUESTION_PREVIEW_CHARS, REASONING_TRACE_DIR,
+    REASONING_TRACE_ENABLED)
 
 _logger = logging.getLogger(__name__)
 
@@ -45,8 +46,53 @@ def _now() -> str:
     return datetime.datetime.now(datetime.timezone.utc).isoformat()
 
 
+def _today() -> datetime.date:
+    return datetime.datetime.now(datetime.timezone.utc).date()
+
+
 def new_trace_id() -> str:
     return uuid.uuid4().hex[:12]
+
+
+TRACE_FILE_PREFIX = "reasoning_trace-"
+
+
+def _daily_file(day: datetime.date) -> Path:
+    return REASONING_TRACE_DIR / f"{TRACE_FILE_PREFIX}{day.isoformat()}.jsonl"
+
+
+def _file_day(path: Path) -> datetime.date | None:
+    try:
+        return datetime.date.fromisoformat(path.stem.removeprefix(TRACE_FILE_PREFIX))
+    except ValueError:
+        return None
+
+
+def _modified_day(path: Path) -> datetime.date:
+    return datetime.datetime.fromtimestamp(path.stat().st_mtime, datetime.timezone.utc).date()
+
+
+def prune_trace_files(retention_days: int, today: datetime.date | None = None) -> int:
+    """Delete the daily files older than the retention, and the legacy single file once it is; return the count."""
+    cutoff = (today or _today()) - datetime.timedelta(days=retention_days)
+    try:
+        expired = [
+            path for path in REASONING_TRACE_DIR.glob(f"{TRACE_FILE_PREFIX}*.jsonl")
+            if (day := _file_day(path)) is not None and day < cutoff
+        ]
+        if LEGACY_REASONING_TRACE_PATH.exists() and _modified_day(LEGACY_REASONING_TRACE_PATH) < cutoff:
+            expired.append(LEGACY_REASONING_TRACE_PATH)
+    except OSError as error:
+        _logger.error("Failed to list the reasoning trace files: %s", error)
+        return 0
+    deleted = 0
+    for path in expired:
+        try:
+            path.unlink(missing_ok=True)
+            deleted += 1
+        except OSError as error:
+            _logger.error("Failed to delete the reasoning trace file %s: %s", path.name, error)
+    return deleted
 
 
 def finish_branch(
@@ -73,10 +119,17 @@ def finish_branch(
 
 class ReasoningTraceLogger:
     def __init__(self, log_filepath: Path | None = None):
-        self.log_filepath = Path(log_filepath or REASONING_TRACE_PATH)
-        self.enabled = log_filepath is not None or trace_enabled(REASONING_TRACE_ENABLED)
+        """An explicit file is always written; the daily file of the data folder only when the trace is enabled."""
+        self.explicit = log_filepath is not None
+        self.log_filepath = Path(log_filepath) if self.explicit else _daily_file(_today())
+        self.enabled = self.explicit or trace_enabled(REASONING_TRACE_ENABLED)
         if self.enabled:
             self.log_filepath.parent.mkdir(parents=True, exist_ok=True)
+
+    def _files(self) -> list[Path]:
+        if self.explicit:
+            return [self.log_filepath]
+        return sorted(REASONING_TRACE_DIR.glob(f"{TRACE_FILE_PREFIX}*.jsonl"))
 
     def _write(self, record_type: str, record: Any) -> None:
         if not self.enabled:
@@ -90,13 +143,14 @@ class ReasoningTraceLogger:
 
     def _read_records(self) -> list[dict[str, Any]]:
         records: list[dict[str, Any]] = []
-        if not self.log_filepath.exists():
-            return records
-        try:
-            with open(self.log_filepath, "r", encoding="utf-8") as file:
-                records.extend(json.loads(line) for line in file if line.strip())
-        except (OSError, ValueError) as error:
-            _logger.error("Failed to read reasoning trace log: %s", error)
+        for path in self._files():
+            if not path.exists():
+                continue
+            try:
+                with open(path, "r", encoding="utf-8") as file:
+                    records.extend(json.loads(line) for line in file if line.strip())
+            except (OSError, ValueError) as error:
+                _logger.error("Failed to read reasoning trace log: %s", error)
         return records
 
     def log_hop(

@@ -1,27 +1,34 @@
-"""Private history of the MIRO AI requests: question, answer, sources, response time, requester."""
-import json
+"""Private history of the MIRO AI requests: question, answer, sources, response time, requester.
+
+A request is recorded as pending when the question is asked, answered by the cron "MIRO AI: answer the
+questions" in a cron worker, and completed when its answer is ready, so that any Odoo worker can serve the poll.
+"""
 import logging
+import threading
 from datetime import timedelta
-from odoo import models, fields, api
+from odoo import _, models, fields, api
 from odoo.osv.expression import OR
 
 _logger = logging.getLogger(__name__)
 MAX_SESSION_LIST_LIMIT = 1000
 PURGE_BATCH_SIZE = 1000
+UNFINISHED_STATES = ('pending', 'running')
 
 
-def _parse_json_field(value, field_name, record_id, expected_type, default):
-    if not value:
-        return default
-    try:
-        result = json.loads(value)
-    except (TypeError, ValueError) as error:
-        _logger.warning("miro.ai.log: %s parsing failed (id=%s): %s", field_name, record_id, error)
-        return default
-    if not isinstance(result, expected_type):
-        _logger.warning("miro.ai.log: %s of id %s is not a JSON %s", field_name, record_id, expected_type.__name__)
-        return default
-    return result
+def _answer_values(response):
+    """What the history keeps of an engine response; the link to check is rebuilt under the reader's rights."""
+    from ..controllers.verify_link import verify_link
+
+    return {
+        'answer': response.answer,
+        'sources': [source.model_dump() for source in response.sources],
+        'metadata': {
+            'route': response.route,
+            'confidence': response.confidence,
+            'verify_link': verify_link([evidence.model_dump() for evidence in response.evidence_dossier]),
+            'ocr_warning': bool(response.ocr_warning),
+        },
+    }
 
 
 class MiroAiLog(models.Model):
@@ -64,10 +71,9 @@ class MiroAiLog(models.Model):
         readonly=True,
         help='Time taken to answer the question, in milliseconds.'
     )
-    sources_text = fields.Text(
-        string='Sources (raw JSON)',
+    sources = fields.Json(
         readonly=True,
-        help='Raw list of the cited documents or ORM excerpts.'
+        help='List of the cited documents or ORM excerpts.'
     )
     sources_count = fields.Integer(
         string='Sources count',
@@ -75,38 +81,156 @@ class MiroAiLog(models.Model):
         store=True,
         help='Number of documentary/code sources cited by the answer.'
     )
-    metadata_text = fields.Text(
-        string='Metadata (raw JSON)',
+    metadata = fields.Json(
         readonly=True,
-        help="Route and confidence of the answer, serialized as JSON."
+        help="Route, confidence, link to check in Odoo and scanned-document warning of the answer."
+    )
+    source_mode = fields.Char(
+        string='Source',
+        readonly=True,
+        help='Source chosen for the question: the Odoo data or the documents.'
+    )
+    language = fields.Char(
+        readonly=True,
+        help='Language of the interface when the question was asked: the language of the answer and its messages.'
     )
     state = fields.Selection([
+        ('pending', 'Pending'),
+        ('running', 'Running'),
         ('success', 'Success'),
         ('error', 'Error')
-    ], string='Status', default='success', readonly=True, index=True)
+    ], string='Status', default='pending', readonly=True, index=True)
 
-    @api.depends('sources_text')
+    @api.depends('sources')
     def _compute_sources_count(self):
         for rec in self:
-            sources = _parse_json_field(rec.sources_text, 'sources_text', rec.id, list, [])
-            rec.sources_count = len(sources)
+            rec.sources_count = len(rec.sources) if isinstance(rec.sources, list) else 0
 
     @api.model
-    def log_query(self, question, answer, session_id, response_time_ms, sources, state='success', metadata=None):
-        """Record one request. Elevated so the history is kept even without write access to the log."""
-        sources_str = json.dumps(sources, ensure_ascii=False) if isinstance(sources, (list, dict)) else str(sources or '')
-        metadata_str = json.dumps(metadata, ensure_ascii=False) if isinstance(metadata, dict) else ''
-        return self.sudo().create({
+    def _start(self, question, session_id, company_id, source_mode, language):
+        """Record a question to answer and return its id, then wake the cron that answers it."""
+        log = self.sudo().create({
             'question': question,
-            'answer': answer,
             'user_id': self.env.user.id,
-            'company_id': self.env.company.id,
+            'company_id': company_id,
             'session_id': session_id,
-            'response_time_ms': response_time_ms,
-            'sources_text': sources_str,
-            'metadata_text': metadata_str,
-            'state': state
+            'source_mode': source_mode,
+            'language': language,
         })
+        self._wake_answer_cron()
+        return log.id
+
+    @api.model
+    def _wake_answer_cron(self):
+        cron = self.env.ref('miro_ai.cron_miro_ai_answer', raise_if_not_found=False)
+        if cron:
+            cron.sudo()._trigger()
+        else:
+            _logger.error("Miro AI: the scheduled action that answers the questions is missing; reinstall the module.")
+
+    @api.model
+    def _queue_is_full(self, max_pending):
+        return self.sudo().search_count([('state', 'in', UNFINISHED_STATES)]) >= max_pending
+
+    def _unavailable_message(self):
+        return _("The assistant is temporarily unavailable. Please try again in a moment; "
+                 "if the problem persists, contact the administrator.")
+
+    def _too_slow_message(self, timeout):
+        return _(
+            "The server did not answer within %(timeout)s s: the answer is too slow. "
+            "Try again, or ask your admin to increase the timeout in the MIRO AI settings.",
+            timeout=timeout,
+        )
+
+    def _expire_if_too_slow(self, timeout):
+        """Report an unfinished request older than the timeout as too slow; True when it is (or was already) over."""
+        self.ensure_one()
+        if self.state in UNFINISHED_STATES and self._elapsed_ms() > timeout * 1000:
+            self._finish(self._too_slow_message(timeout), state='error')
+        return self.state not in UNFINISHED_STATES
+
+    @api.model
+    def _cron_answer_pending(self):
+        """Answer the oldest pending question, committed as running first so that it is never answered twice."""
+        auto_commit = not getattr(threading.current_thread(), 'testing', False)
+        timeout = self.env['miro.ai.settings'].sudo().get_active_settings().request_timeout
+        while True:
+            self.flush_model(['state'])
+            self.env.cr.execute("""
+                SELECT id FROM miro_ai_log WHERE state = 'pending'
+                ORDER BY id LIMIT 1 FOR UPDATE SKIP LOCKED
+            """)
+            row = self.env.cr.fetchone()
+            if not row:
+                return
+            log = self.sudo().browse(row[0])
+            log = log.with_context(lang=log.language)
+            if not log._expire_if_too_slow(timeout):
+                break
+            if auto_commit:
+                self.env.cr.commit()
+        log.write({'state': 'running'})
+        if auto_commit:
+            self.env.cr.commit()
+        log._answer()
+        if self.sudo().search_count([('state', '=', 'pending')]):
+            self._wake_answer_cron()
+
+    def _answer(self):
+        """Answer the question under the identity, the company and the language of its requester."""
+        from ..engine.config.runtime import RuntimeConfig
+        from ..engine.config.settings import CHAT_HISTORY_MAX_MESSAGES
+        from ..engine.core.graph.answer import answer_question
+
+        self.ensure_one()
+        requester = self.with_user(self.user_id)
+        try:
+            config = RuntimeConfig.from_settings(self.env['miro.ai.settings'].sudo().get_active_settings())
+            history = requester._chat_history(self.session_id, CHAT_HISTORY_MAX_MESSAGES // 2)
+            attachments = requester.env['miro.ai.attachment']._conversation_files(self.session_id)
+            values = _answer_values(answer_question(
+                self.question, history, attachments, self.source_mode, self.user_id.id, self.company_id.id,
+                self.language, self.env.cr.dbname, config))
+        except Exception:
+            _logger.exception("Miro AI: the answer failed")
+            values = {'answer': self._unavailable_message(), 'state': 'error'}
+        self._finish(**values)
+
+    def _finish(self, answer, sources=None, metadata=None, state='success'):
+        """Complete the unfinished requests, elevated like their creation; a request already completed is left alone.
+
+        Private, like every elevated method of the history: it must not be callable by RPC.
+        """
+        for log in self.sudo().filtered(lambda record: record.state in UNFINISHED_STATES):
+            log.write({
+                'state': state,
+                'answer': answer,
+                'sources': sources or [],
+                'metadata': metadata or {},
+                'response_time_ms': log._elapsed_ms(),
+            })
+            if state == 'success':
+                self.env['miro.ai.attachment'].with_user(log.user_id)._mark_sent(log.session_id)
+
+    def _elapsed_ms(self):
+        self.ensure_one()
+        return max(0, int((self.env.cr.now() - self.create_date).total_seconds() * 1000))
+
+    def _displayed_answer(self):
+        """The answer as the user reads it, with the warning when it relied on a scanned document."""
+        self.ensure_one()
+        if (self.metadata or {}).get('ocr_warning'):
+            return f"{self.answer}\n\n" + _(
+                "Warning: this information comes from a scanned document whose reading quality is limited.")
+        return self.answer or ''
+
+    @api.model
+    def _chat_history(self, session_id, limit):
+        """The last answered (question, answer) pairs of a conversation, oldest first."""
+        logs = self.search(
+            [('session_id', '=', session_id), ('state', '=', 'success')], order='create_date desc, id desc', limit=limit)
+        return [(log.question, log.answer) for log in reversed(logs)]
 
     @api.model
     def get_sessions(self, limit=30):
@@ -167,15 +291,15 @@ class MiroAiLog(models.Model):
         """Rebuild the full history of a session as an ordered list of question/answer turns (not elevated, like get_sessions)."""
         if not session_id:
             return []
-        logs = self.search([('session_id', '=', session_id)], order='create_date asc')
+        logs = self.search(
+            [('session_id', '=', session_id), ('state', 'not in', UNFINISHED_STATES)], order='create_date asc')
         history = []
         for log in logs:
-            metadata = _parse_json_field(log.metadata_text, 'metadata_text', log.id, dict, {})
-            sources = _parse_json_field(log.sources_text, 'sources_text', log.id, list, [])
+            metadata = log.metadata or {}
             history.append({
                 'question': log.question,
-                'answer': log.answer,
-                'sources': sources,
+                'answer': log._displayed_answer(),
+                'sources': log.sources or [],
                 'state': log.state,
                 'create_date': log.create_date.isoformat() if log.create_date else None,
                 'route': metadata.get('route'),
@@ -183,6 +307,13 @@ class MiroAiLog(models.Model):
                 'verify_link': metadata.get('verify_link'),
             })
         return history
+
+    @api.autovacuum
+    def _gc_old_trace_files(self):
+        """Delete the reasoning trace files older than the log retention: they hold business data too."""
+        from ..engine.core.session.reasoning_trace_logger import prune_trace_files
+
+        prune_trace_files(self.env['miro.ai.settings'].sudo().get_active_settings().log_retention_days)
 
     @api.autovacuum
     def _gc_old_logs(self):

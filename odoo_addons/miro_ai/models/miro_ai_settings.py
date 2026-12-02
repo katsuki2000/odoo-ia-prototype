@@ -50,12 +50,18 @@ class MiroAiSettings(models.Model):
         string='Answer model',
         help='Name of the model on the endpoint above or on the inference server. Empty: the default model of the addon.'
     )
+    vector_store_url = fields.Char(
+        string='Vector store server',
+        help='Address of the Chroma server that holds the document index, for example http://localhost:8001 (no path). '
+             'Required when Odoo runs several processes (workers > 0): every process then reads the same index. '
+             'Empty: the index is a local folder (CHROMA_PATH), usable by a single process only.'
+    )
     reasoning_trace_enabled = fields.Boolean(
         string='Reasoning trace',
-        default=True,
-        help='Writes the question preview, the tool arguments and the result excerpts of each answer to '
-             'reasoning_trace.jsonl in the miro_ai data folder (~/.local/share/miro_ai by default), for diagnostics. '
-             'Uncheck to stop writing it.'
+        default=False,
+        help='Writes the question preview, the tool arguments and the result excerpts of each answer, which hold '
+             'business data, to one file per day in the reasoning_trace folder of the miro_ai data folder '
+             '(~/.local/share/miro_ai by default), for diagnostics. The files are deleted after the log retention.'
     )
 
     drive_folder_ids = fields.Char(
@@ -82,6 +88,8 @@ class MiroAiSettings(models.Model):
          'The inference server must be an address such as http://host:11434, without a path.'),
         ('llm_base_url_format', "CHECK(llm_base_url IS NULL OR llm_base_url ~ '^https?://[^\\s]+$')",
          'The answer model endpoint must be a URL starting with http:// or https://.'),
+        ('vector_store_url_format', "CHECK(vector_store_url IS NULL OR vector_store_url ~ '^https?://[^\\s/]+$')",
+         'The vector store server must be an address such as http://host:8001, without a path.'),
     ]
 
     @api.model_create_multi

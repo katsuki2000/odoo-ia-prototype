@@ -3,7 +3,7 @@
 import logging
 
 from ...config.google_drive import GoogleDriveSettings
-from .google_drive_sync import configured_synchronizer, drive_sync_lock
+from .google_drive_sync import configured_synchronizer
 from .logging_utils import write_ingestion_event
 from ..vectorstore.chroma_manager import ChromaManager
 
@@ -29,8 +29,7 @@ def synchronize_drive(settings: GoogleDriveSettings) -> dict | None:
         return None
     manager = ChromaManager()
     try:
-        with drive_sync_lock(manager):
-            result = configured_synchronizer(settings, manager)()
+        result = configured_synchronizer(settings, manager)()
     except Exception as error:
         result = failure_report(error)
     complete = result.get("status") == "complete"

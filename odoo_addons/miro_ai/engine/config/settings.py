@@ -42,12 +42,16 @@ EMBEDDING_TIMEOUT = 30.0
 # Data folder: what the addon writes, outside its own folder
 # ---------------------------------------------------------------------------
 DATA_DIR = Path(os.getenv('XDG_DATA_HOME') or Path.home() / '.local' / 'share') / 'miro_ai'
-REASONING_TRACE_PATH = DATA_DIR / 'reasoning_trace.jsonl'
+# One file per day, deleted after the log retention set in the addon (autovacuum).
+REASONING_TRACE_DIR = DATA_DIR / 'reasoning_trace'
+# Single file written before the daily files; deleted once older than the retention.
+LEGACY_REASONING_TRACE_PATH = DATA_DIR / 'reasoning_trace.jsonl'
 INGESTION_LOG_PATH = DATA_DIR / 'ingestion.log'
 
 # ---------------------------------------------------------------------------
 # RAG / document retrieval
 # ---------------------------------------------------------------------------
+CHROMA_URL = os.getenv('CHROMA_URL', '')
 CHROMA_PATH = str(Path(os.getenv('CHROMA_PATH') or DATA_DIR / 'chroma_db').expanduser())
 DOCS_COLLECTION_NAME = 'odoo_docs'
 RAG_CHUNK_SIZE = 512
@@ -98,20 +102,18 @@ ORM_CONFIDENCE_WITHOUT_DATA = 0.5
 ANSWER_VERIFIER_MODE = 'enforce'
 
 # ---------------------------------------------------------------------------
-# Background questions
+# Background questions (answered by the cron "MIRO AI: answer the questions")
 # ---------------------------------------------------------------------------
-ASK_JOB_WORKERS = 2
 ASK_JOB_MAX_PENDING = 20
-ASK_JOB_TTL_SECONDS = 1800
 
 # ---------------------------------------------------------------------------
 # Session and display
 # ---------------------------------------------------------------------------
-SESSION_MAX_COUNT = 1000
 QUESTION_PREVIEW_CHARS = 80
 OBSERVATION_PREVIEW_CHARS = 300
-# Diagnostic file of the agent's reasoning hops (question preview, tool arguments, result excerpts): on unless disabled.
-REASONING_TRACE_ENABLED = os.getenv('REASONING_TRACE_ENABLED', 'true').lower() == 'true'
+# Diagnostic files of the agent's reasoning hops (question preview, tool arguments, result excerpts): they hold
+# business data, so they are off unless enabled.
+REASONING_TRACE_ENABLED = os.getenv('REASONING_TRACE_ENABLED', 'false').lower() == 'true'
 CHAT_HISTORY_MAX_MESSAGES = 10
 
 # ---------------------------------------------------------------------------

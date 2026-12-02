@@ -3,12 +3,10 @@
 
     <t t-name="miro_ai.SystrayItem">
         <div class="o_nav_entry miro-systray-container d-flex align-items-center">
-            <!-- Systray Navbar Button -->
             <a class="miro-systray-btn d-flex align-items-center px-2 py-1 text-decoration-none" role="button" t-on-click="toggleDrawer" title="MIRO AI Assistant">
                 <span class="badge bg-primary text-white fw-bold px-2 py-1 miro-systray-label" style="font-size: 0.75rem; border-radius: 4px;">MIRO AI</span>
             </a>
 
-            <!-- Floating Side Drawer Panel -->
             <div t-if="state.isOpen" class="miro-ai-drawer shadow-lg">
                 <div class="miro-drawer-header d-flex justify-content-between align-items-center">
                     <div class="d-flex align-items-center">
@@ -27,7 +25,6 @@
                     </div>
                 </div>
 
-                <!-- Compact History List -->
                 <div t-if="state.showHistory" class="miro-drawer-history p-2">
                     <div t-if="state.loadingSessions" class="text-muted text-center p-3 small">
                         <i class="fa fa-spinner fa-spin me-1"/> Loading...
@@ -39,11 +36,11 @@
                         <div t-foreach="state.sessions" t-as="session" t-key="session.session_id"
                              class="miro-history-item d-flex align-items-center" t-on-click="() => this.loadSession(session.session_id)">
                             <div class="flex-grow-1 overflow-hidden">
-                                <div class="miro-history-item-preview small" t-esc="session.preview"/>
+                                <div class="miro-history-item-preview small" t-out="session.preview"/>
                                 <div class="miro-history-item-meta text-muted small">
-                                    <span t-esc="formatSessionDate(session.last_activity)"/>
+                                    <span t-out="formatSessionDate(session.last_activity)"/>
                                     <span class="mx-1">·</span>
-                                    <span t-esc="getExchangeCountLabel(session.message_count)"/>
+                                    <span t-out="getExchangeCountLabel(session.message_count)"/>
                                 </div>
                             </div>
                         </div>
@@ -53,20 +50,19 @@
                     </div>
                 </div>
 
-                <!-- Drawer Messages Container -->
                 <div t-if="!state.showHistory" class="miro-drawer-messages p-3" t-ref="drawerMessages">
                     <t t-foreach="state.messages" t-as="msg" t-key="msg.id">
                         <div t-att-class="'miro-ai-message miro-drawer-message ' + (msg.sender === 'user' ? 'user-message' : 'bot-message') + (msg.cancelled ? ' cancelled-message' : '')">
-                            <div class="message-sender mb-1" t-esc="getSenderLabel(msg)"/>
+                            <div class="message-sender mb-1" t-out="getSenderLabel(msg)"/>
                             <div t-if="msg.attachments and msg.attachments.length" class="miro-attachments mb-1">
                                 <span t-foreach="msg.attachments" t-as="name" t-key="name" class="miro-attachment">
-                                    <i class="fa fa-file-text-o"/> <span t-esc="name"/>
+                                    <i class="fa fa-file-text-o"/> <span t-out="name"/>
                                 </span>
                             </div>
                             <div class="message-content small" t-out="msg.formattedContent or msg.content"/>
                             <button t-if="msg.verifyLink" type="button" class="btn btn-link btn-sm p-0 mt-1 miro-verify-link"
                                     t-on-click="() => this.openVerifyLink(msg.verifyLink)">
-                                <i class="fa fa-external-link"/> <span t-esc="getVerifyLinkLabel(msg)"/>
+                                <i class="fa fa-external-link"/> <span t-out="getVerifyLinkLabel(msg)"/>
                             </button>
                         </div>
                     </t>
@@ -76,7 +72,6 @@
                     </div>
                 </div>
 
-                <!-- Drawer Input Area -->
                 <div t-if="!state.showHistory" class="miro-drawer-input p-2 border-top bg-white">
                     <div class="miro-source-toggle mb-1">
                         <button type="button" t-attf-class="btn btn-sm miro-source-btn #{state.source === 'documents' ? 'active' : ''}"
@@ -92,7 +87,7 @@
                     </div>
                     <div t-if="state.attachments.length" class="miro-attachments mb-1">
                         <span t-foreach="state.attachments" t-as="file" t-key="file.name" class="miro-attachment">
-                            <i class="fa fa-file-text-o"/> <span t-esc="file.name"/>
+                            <i class="fa fa-file-text-o"/> <span t-out="file.name"/>
                             <button type="button" class="miro-attachment-remove" t-on-click="() => this.removeAttachment(file.name)"
                                     title="Remove this file">
                                 <i class="fa fa-times"/>

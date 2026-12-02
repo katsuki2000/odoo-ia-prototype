@@ -6,9 +6,11 @@ import logging
 from pathlib import Path
 from threading import Lock
 from typing import Any, Optional
+from urllib.parse import urlparse
 
 import chromadb
-from ...config.settings import CHROMA_PATH, DOCS_COLLECTION_NAME
+from ...config.runtime import chroma_url
+from ...config.settings import CHROMA_PATH, CHROMA_URL, DOCS_COLLECTION_NAME
 from ..hashing import content_hash
 from .embedding_functions import resolve_embedding_function
 from .chroma_helpers import clean_metadata, format_query_results
@@ -22,16 +24,27 @@ _CLIENT_CREATION_LOCK = Lock()
 class ChromaManager:
     """Manage document chunks without changing backend defaults implicitly."""
     def __init__(self, db_path: str | Path = None, embedding_model: Optional[str] = None, collection_name: str = DOCS_COLLECTION_NAME):
-        self.db_path = Path(db_path) if db_path is not None else Path(CHROMA_PATH)
-        self.db_path.mkdir(parents=True, exist_ok=True)
         from ...config.settings import EMBEDDING_MODEL
+        self.url = '' if db_path is not None else chroma_url(CHROMA_URL)
         self.embedding_model = embedding_model or EMBEDDING_MODEL
         self.collection_name = collection_name
         with _CLIENT_CREATION_LOCK:
-            self.client = chromadb.PersistentClient(path=str(self.db_path))
+            self.client = self._http_client() if self.url else self._embedded_client(db_path)
         self.collection = self.client.get_or_create_collection(name=collection_name,
             embedding_function=resolve_embedding_function(embedding_model=self.embedding_model),
             metadata=dict(COLLECTION_METADATA))
+
+    def _http_client(self):
+        """Client of a Chroma server: the index is shared by every Odoo process."""
+        address = urlparse(self.url)
+        secure = address.scheme == 'https'
+        return chromadb.HttpClient(host=address.hostname, port=address.port or (443 if secure else 8000), ssl=secure)
+
+    def _embedded_client(self, db_path):
+        """Index in a local folder, usable by one process only."""
+        path = Path(db_path) if db_path is not None else Path(CHROMA_PATH)
+        path.mkdir(parents=True, exist_ok=True)
+        return chromadb.PersistentClient(path=str(path))
 
     def add_chunks(self, texts: list[str], metadatas: list[dict[str, Any]], ids: list[str] | None = None) -> list[str]:
         if not texts or not metadatas:

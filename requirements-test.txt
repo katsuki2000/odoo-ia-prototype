@@ -1,5 +1,5 @@
 # Development, testing and evaluation dependencies.
-# Install with: pip install -r requirements-dev.txt
+# Install with: pip install -r requirements-test.txt
 
 # Linting
 astroid==4.0.4

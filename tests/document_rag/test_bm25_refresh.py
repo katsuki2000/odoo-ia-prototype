@@ -14,6 +14,8 @@ class FakeCollection:
 
 
 class FakeManager:
+    url = ''
+
     def __init__(self, rows):
         self.collection = FakeCollection(rows)
 

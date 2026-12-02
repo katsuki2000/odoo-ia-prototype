@@ -5,7 +5,9 @@ from __future__ import annotations
 import json
 import logging
 from typing import Any
+from ...config.runtime import chroma_url
 from ...config.settings import (
+    CHROMA_URL,
     QUESTION_PREVIEW_CHARS,
     RAG_BM25_WEIGHT,
     RAG_RELEVANCE_THRESHOLD,
@@ -72,7 +74,7 @@ _shared_bm25: BM25Index | None = None
 
 def get_retriever() -> tuple[ChromaManager, BM25Index]:
     global _shared_chroma, _shared_bm25
-    if _shared_chroma is None:
+    if _shared_chroma is None or _shared_chroma.url != chroma_url(CHROMA_URL):
         _shared_chroma = ChromaManager()
     if _shared_bm25 is None or not _shared_bm25.is_built or not _shared_bm25.matches(_shared_chroma):
         _shared_bm25 = BM25Index()

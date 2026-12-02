@@ -1,5 +1,5 @@
+import ast
 import importlib.util
-import json
 import sys
 import types
 from datetime import datetime, timedelta
@@ -14,6 +14,7 @@ MODULE_PATH = Path(__file__).resolve().parents[2] / "odoo_addons/miro_ai/models/
 @pytest.fixture
 def log_module(monkeypatch):
     odoo = types.ModuleType("odoo")
+    odoo._ = lambda message: message
     odoo.models = types.SimpleNamespace(Model=object)
     odoo.fields = MagicMock()
     odoo.api = types.SimpleNamespace(
@@ -33,88 +34,53 @@ def log_module(monkeypatch):
     return module
 
 
-@pytest.mark.parametrize(
-    ("value", "expected_type", "default", "expected"),
-    [
-        ('[{"title": "source"}]', list, [], [{"title": "source"}]),
-        ("not json", list, [], []),
-        ('{"route": "system"}', list, [], []),
-        ('"system"', dict, {}, {}),
-        ("", dict, {}, {}),
-    ],
-)
-def test_json_field_parsing_checks_shape_and_uses_default(
-    log_module, value, expected_type, default, expected
-):
-    assert log_module._parse_json_field(value, "field", 1, expected_type, default) == expected
+def _history(log_module, **values):
+    record = types.SimpleNamespace(
+        question="Question", answer="Answer", state="success", create_date=None, sources=None, metadata=None)
+    record.__dict__.update(values)
+    record._displayed_answer = lambda: record.answer
+    [turn] = log_module.MiroAiLog.get_session_history(types.SimpleNamespace(search=lambda domain, order: [record]), "s")
+    return turn
 
 
-def test_sources_count_handles_malformed_and_empty_values(log_module):
-    records = [
-        types.SimpleNamespace(sources_text='[1, 2]', id=1),
-        types.SimpleNamespace(sources_text="not json", id=2),
-        types.SimpleNamespace(sources_text="", id=3),
-    ]
+def test_sources_count_handles_missing_and_unexpected_values(log_module):
+    records = [types.SimpleNamespace(sources=value) for value in ([1, 2], {"unexpected": True}, None)]
 
     log_module.MiroAiLog._compute_sources_count(records)
 
     assert [record.sources_count for record in records] == [2, 0, 0]
 
 
-def test_history_uses_empty_defaults_for_invalid_json_shapes(log_module):
-    record = types.SimpleNamespace(
-        metadata_text='["unexpected"]',
-        sources_text='{"unexpected": true}',
-        id=1,
-        question="Question",
-        answer="Answer",
-        state="success",
-        create_date=None,
-    )
-    model = types.SimpleNamespace(
-        search=lambda domain, order: [record],
-    )
-
-    history = log_module.MiroAiLog.get_session_history(model, "session")
-
-    assert history[0]["sources"] == []
-    assert history[0]["route"] is None
-    assert history[0]["confidence"] is None
-
-
 def test_history_returns_the_stored_verify_link(log_module):
-    link = {"model": "product.template", "label": "Produit", "domain": [["sale_ok", "=", True]]}
-    record = types.SimpleNamespace(
-        metadata_text=json.dumps({"route": "system", "confidence": 0.9, "verify_link": link}),
-        sources_text="[]",
-        id=1,
-        question="Question",
-        answer="Answer",
-        state="success",
-        create_date=None,
-    )
-    model = types.SimpleNamespace(search=lambda domain, order: [record])
+    link = {"model": "product.template", "domain": [["sale_ok", "=", True]]}
 
-    history = log_module.MiroAiLog.get_session_history(model, "session")
+    turn = _history(log_module, metadata={"route": "system", "confidence": 0.9, "verify_link": link})
 
-    assert history[0]["verify_link"] == link
+    assert (turn["verify_link"], turn["route"], turn["sources"]) == (link, "system", [])
 
 
-def test_history_has_no_verify_link_for_an_older_record(log_module):
-    record = types.SimpleNamespace(
-        metadata_text='{"route": "system", "confidence": 0.9}',
-        sources_text="[]",
-        id=1,
-        question="Question",
-        answer="Answer",
-        state="success",
-        create_date=None,
-    )
-    model = types.SimpleNamespace(search=lambda domain, order: [record])
+def test_history_of_a_record_without_metadata_has_no_link(log_module):
+    turn = _history(log_module)
 
-    history = log_module.MiroAiLog.get_session_history(model, "session")
+    assert (turn["verify_link"], turn["route"], turn["confidence"]) == (None, None, None)
 
-    assert history[0]["verify_link"] is None
+
+@pytest.mark.parametrize("metadata, warned", [({"ocr_warning": True}, True), ({}, False), (None, False)])
+def test_the_scanned_document_warning_follows_the_answer(log_module, metadata, warned):
+    log_module._ = lambda message: message
+    record = types.SimpleNamespace(answer="Answer", metadata=metadata, ensure_one=lambda: None)
+
+    assert ("scanned document" in log_module.MiroAiLog._displayed_answer(record)) is warned
+
+
+@pytest.mark.parametrize("file_name", ["miro_ai_log.py", "miro_ai_attachment.py"])
+def test_no_elevated_method_of_a_user_record_can_be_called_by_rpc(file_name):
+    tree = ast.parse((MODULE_PATH.parent / file_name).read_text(encoding="utf-8"))
+    elevated = [
+        method.name for method in ast.walk(tree) if isinstance(method, ast.FunctionDef)
+        and any(isinstance(node, ast.Attribute) and node.attr in ("sudo", "_session_records") for node in ast.walk(method))
+    ]
+    assert elevated and all(name.startswith("_") for name in elevated)
 
 
 def test_sessions_are_grouped_and_fetch_the_latest_preview(log_module):

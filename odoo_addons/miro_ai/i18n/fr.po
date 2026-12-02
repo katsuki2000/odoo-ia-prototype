@@ -31,9 +31,57 @@ msgid "%s is long: only its beginning is used."
 msgstr "%s est long : seul son début est utilisé."
 
 #. module: miro_ai
+#: model_terms:ir.ui.view,arch_db:miro_ai.view_miro_ai_settings_form
+msgid "/etc/miro_ai/drive-reader.json"
+msgstr "/etc/miro_ai/drive-reader.json"
+
+#. module: miro_ai
+#: model:ir.model.constraint,message:miro_ai.constraint_miro_ai_attachment_user_session_name_unique
+msgid "A file name is attached only once to a conversation."
+msgstr "Un nom de fichier n'est joint qu'une fois à une conversation."
+
+#. module: miro_ai
+#: model:ir.model.fields,help:miro_ai.field_miro_ai_settings__llm_api_key
+msgid ""
+"API key sent to the answer model endpoint. It is stored in the database, so "
+"it is in the backups: use a key limited to this usage. Empty: the "
+"LLM_API_KEY variable of the Odoo server."
+msgstr "Clé d'API envoyée au point d'accès du modèle de réponse. Elle est stockée en base, donc dans les sauvegardes : utiliser une clé limitée à cet usage. Vide : la variable LLM_API_KEY du serveur Odoo."
+
+#. module: miro_ai
+#: model:ir.model.fields,help:miro_ai.field_miro_ai_settings__drive_credentials_file
+msgid ""
+"Absolute path, on the Odoo server, of the read-only service account file "
+"(JSON) used to read the folders. Empty: the credentials of the server "
+"environment."
+msgstr "Chemin absolu, sur le serveur Odoo, du fichier JSON du compte de service en lecture seule utilisé pour lire les dossiers. Vide : les identifiants de l'environnement du serveur."
+
+#. module: miro_ai
 #: model:ir.module.category,description:miro_ai.module_category_miro_ai
 msgid "Access management for the MIRO AI assistant"
 msgstr "Gestion des accès à l'assistant MIRO AI"
+
+#. module: miro_ai
+#: model:ir.model.fields,help:miro_ai.field_miro_ai_settings__vector_store_url
+msgid ""
+"Address of the Chroma server that holds the document index, for example "
+"http://localhost:8001 (no path). Required when Odoo runs several processes "
+"(workers > 0): every process then reads the same index. Empty: the index is "
+"a local folder (CHROMA_PATH), usable by a single process only."
+msgstr "Adresse du serveur Chroma qui contient l'index des documents, par exemple http://localhost:8001 (sans chemin). Obligatoire quand Odoo lance plusieurs processus (workers > 0) : tous lisent alors le même index. Vide : l'index est un dossier local (CHROMA_PATH), utilisable par un seul processus."
+
+#. module: miro_ai
+#: model:ir.model.fields,help:miro_ai.field_miro_ai_settings__inference_host
+msgid ""
+"Address of the Ollama or vLLM server used for embeddings and, unless an "
+"answer model endpoint is set, for answers, for example http://inference-"
+"server:11434 (no path). Empty: the documents cannot be indexed or searched."
+msgstr "Adresse du serveur Ollama ou vLLM utilisé pour les embeddings et, sauf si un point d'accès du modèle de réponse est défini, pour les réponses, par exemple http://serveur-inference:11434 (sans chemin). Vide : les documents ne peuvent être ni indexés ni recherchés."
+
+#. module: miro_ai
+#: model:ir.model.fields,field_description:miro_ai.field_miro_ai_attachment__sent
+msgid "Already sent"
+msgstr "Déjà envoyé"
 
 #. module: miro_ai
 #. odoo-javascript
@@ -41,6 +89,21 @@ msgstr "Gestion des accès à l'assistant MIRO AI"
 #, python-format
 msgid "Analysis in progress..."
 msgstr "Analyse en cours..."
+
+#. module: miro_ai
+#: model:ir.model.fields,field_description:miro_ai.field_miro_ai_settings__llm_model
+msgid "Answer model"
+msgstr "Modèle de réponse"
+
+#. module: miro_ai
+#: model:ir.model.fields,field_description:miro_ai.field_miro_ai_settings__llm_api_key
+msgid "Answer model API key"
+msgstr "Clé d'API du modèle de réponse"
+
+#. module: miro_ai
+#: model:ir.model.fields,field_description:miro_ai.field_miro_ai_settings__llm_base_url
+msgid "Answer model endpoint"
+msgstr "Point d'accès du modèle de réponse"
 
 #. module: miro_ai
 #: model_terms:ir.ui.view,arch_db:miro_ai.view_miro_ai_settings_form
@@ -60,6 +123,15 @@ msgstr "Posez une question..."
 #, python-format
 msgid "Attach a file to this conversation"
 msgstr "Joindre un fichier à cette conversation"
+
+#. module: miro_ai
+#: model:ir.model.fields,help:miro_ai.field_miro_ai_settings__llm_base_url
+msgid ""
+"Base URL, with its path, of an OpenAI-compatible endpoint (vLLM, a hosted "
+"provider...) that answers the questions instead of the inference server, for"
+" example https://api.example.com/v1. Embeddings stay on the inference "
+"server."
+msgstr "URL de base, avec son chemin, d'un point d'accès compatible OpenAI (vLLM, fournisseur hébergé...) qui répond aux questions à la place du serveur d'inférence, par exemple https://api.example.com/v1. Les embeddings restent sur le serveur d'inférence."
 
 #. module: miro_ai
 #: model:res.groups,comment:miro_ai.group_miro_ai_admin
@@ -137,16 +209,23 @@ msgstr ""
 "conservation définie par votre administrateur."
 
 #. module: miro_ai
+#: model:ir.model.fields,field_description:miro_ai.field_miro_ai_attachment__create_uid
 #: model:ir.model.fields,field_description:miro_ai.field_miro_ai_log__create_uid
 #: model:ir.model.fields,field_description:miro_ai.field_miro_ai_settings__create_uid
 msgid "Created by"
 msgstr "Créé par"
 
 #. module: miro_ai
+#: model:ir.model.fields,field_description:miro_ai.field_miro_ai_attachment__create_date
 #: model:ir.model.fields,field_description:miro_ai.field_miro_ai_log__create_date
 #: model:ir.model.fields,field_description:miro_ai.field_miro_ai_settings__create_date
 msgid "Created on"
 msgstr "Créé le"
+
+#. module: miro_ai
+#: model:ir.model.fields,help:miro_ai.field_miro_ai_attachment__image_url
+msgid "Data URL of the attached image."
+msgstr "URL de données de l'image jointe."
 
 #. module: miro_ai
 #: model_terms:ir.ui.view,arch_db:miro_ai.view_miro_ai_settings_form
@@ -154,6 +233,7 @@ msgid "Data retention"
 msgstr "Conservation des données"
 
 #. module: miro_ai
+#: model:ir.model.fields,field_description:miro_ai.field_miro_ai_attachment__display_name
 #: model:ir.model.fields,field_description:miro_ai.field_miro_ai_log__display_name
 #: model:ir.model.fields,field_description:miro_ai.field_miro_ai_settings__display_name
 msgid "Display Name"
@@ -170,6 +250,11 @@ msgstr "Erreur"
 #, python-format
 msgid "Error communicating with the MIRO AI assistant."
 msgstr "Erreur de communication avec l'assistant MIRO AI."
+
+#. module: miro_ai
+#: model:ir.model.fields,field_description:miro_ai.field_miro_ai_attachment__name
+msgid "File name"
+msgstr "Nom du fichier"
 
 #. module: miro_ai
 #. odoo-javascript
@@ -201,6 +286,11 @@ msgid "Google Drive folder IDs"
 msgstr "Identifiants des dossiers Google Drive"
 
 #. module: miro_ai
+#: model:ir.model.fields,field_description:miro_ai.field_miro_ai_settings__drive_credentials_file
+msgid "Google credentials file"
+msgstr "Fichier d'identifiants Google"
+
+#. module: miro_ai
 #. odoo-javascript
 #: code:addons/miro_ai/static/src/js/miro_ai_labels.js:0
 #, python-format
@@ -215,10 +305,21 @@ msgid "History"
 msgstr "Historique"
 
 #. module: miro_ai
+#: model:ir.model.fields,field_description:miro_ai.field_miro_ai_attachment__id
 #: model:ir.model.fields,field_description:miro_ai.field_miro_ai_log__id
 #: model:ir.model.fields,field_description:miro_ai.field_miro_ai_settings__id
 msgid "ID"
 msgstr "ID"
+
+#. module: miro_ai
+#: model:ir.model.fields,field_description:miro_ai.field_miro_ai_attachment__image_url
+msgid "Image"
+msgstr "Image"
+
+#. module: miro_ai
+#: model:ir.model.fields,field_description:miro_ai.field_miro_ai_settings__inference_host
+msgid "Inference server"
+msgstr "Serveur d'inférence"
 
 #. module: miro_ai
 #. odoo-javascript
@@ -228,16 +329,37 @@ msgid "Investigate the system's data"
 msgstr "Interroger les données du système"
 
 #. module: miro_ai
+#: model:ir.model.fields,field_description:miro_ai.field_miro_ai_log__language
+msgid "Language"
+msgstr "Langue"
+
+#. module: miro_ai
+#: model:ir.model.fields,help:miro_ai.field_miro_ai_log__language
+msgid ""
+"Language of the interface when the question was asked: the language of the "
+"answer and its messages."
+msgstr ""
+"Langue de l'interface lorsque la question a été posée : la langue de la "
+"réponse et de ses messages."
+
+#. module: miro_ai
+#: model:ir.model.fields,field_description:miro_ai.field_miro_ai_attachment__write_uid
 #: model:ir.model.fields,field_description:miro_ai.field_miro_ai_log__write_uid
 #: model:ir.model.fields,field_description:miro_ai.field_miro_ai_settings__write_uid
 msgid "Last Updated by"
 msgstr "Dernière mise à jour par"
 
 #. module: miro_ai
+#: model:ir.model.fields,field_description:miro_ai.field_miro_ai_attachment__write_date
 #: model:ir.model.fields,field_description:miro_ai.field_miro_ai_log__write_date
 #: model:ir.model.fields,field_description:miro_ai.field_miro_ai_settings__write_date
 msgid "Last Updated on"
 msgstr "Dernière mise à jour le"
+
+#. module: miro_ai
+#: model:ir.model.fields,help:miro_ai.field_miro_ai_log__sources
+msgid "List of the cited documents or ORM excerpts."
+msgstr "Liste des documents ou extraits ORM cités."
 
 #. module: miro_ai
 #. odoo-javascript
@@ -257,6 +379,11 @@ msgstr "Conservation du journal (jours)"
 #, python-format
 msgid "MIRO AI"
 msgstr "MIRO AI"
+
+#. module: miro_ai
+#: model:ir.model,name:miro_ai.model_miro_ai_attachment
+msgid "MIRO AI - Conversation attachment"
+msgstr "MIRO AI - Pièce jointe de conversation"
 
 #. module: miro_ai
 #: model:ir.model,name:miro_ai.model_miro_ai_drive_sync
@@ -311,6 +438,11 @@ msgid "MIRO AI has a single configuration: edit the existing one."
 msgstr "MIRO AI n'a qu'une seule configuration : modifiez celle qui existe."
 
 #. module: miro_ai
+#: model:ir.actions.server,name:miro_ai.cron_miro_ai_answer_ir_actions_server
+msgid "MIRO AI: answer the questions"
+msgstr "MIRO AI : répondre aux questions"
+
+#. module: miro_ai
 #: model:ir.actions.server,name:miro_ai.cron_miro_ai_drive_sync_ir_actions_server
 msgid "MIRO AI: synchronize the Google Drive documents"
 msgstr "MIRO AI : synchroniser les documents Google Drive"
@@ -340,9 +472,16 @@ msgstr ""
 "est signalée comme trop lente."
 
 #. module: miro_ai
-#: model:ir.model.fields,field_description:miro_ai.field_miro_ai_log__metadata_text
-msgid "Metadata (raw JSON)"
-msgstr "Métadonnées (JSON brut)"
+#: model:ir.model.fields,field_description:miro_ai.field_miro_ai_log__metadata
+msgid "Metadata"
+msgstr "Métadonnées"
+
+#. module: miro_ai
+#: model:ir.model.fields,help:miro_ai.field_miro_ai_settings__llm_model
+msgid ""
+"Name of the model on the endpoint above or on the inference server. Empty: "
+"the default model of the addon."
+msgstr "Nom du modèle sur le point d'accès ci-dessus ou sur le serveur d'inférence. Vide : le modèle par défaut du module."
 
 #. module: miro_ai
 #. odoo-javascript
@@ -379,6 +518,11 @@ msgid "Number of documentary/code sources cited by the answer."
 msgstr "Nombre de sources documentaires/code citées par la réponse."
 
 #. module: miro_ai
+#: model:ir.model.fields.selection,name:miro_ai.selection__miro_ai_log__state__pending
+msgid "Pending"
+msgstr "En attente"
+
+#. module: miro_ai
 #. odoo-python
 #: code:addons/miro_ai/controllers/main.py:0
 #, python-format
@@ -405,11 +549,6 @@ msgid "Question cancelled."
 msgstr "Question annulée."
 
 #. module: miro_ai
-#: model:ir.model.fields,help:miro_ai.field_miro_ai_log__sources_text
-msgid "Raw list of the cited documents or ORM excerpts."
-msgstr "Liste brute des documents ou extraits ORM cités."
-
-#. module: miro_ai
 #: model:ir.model.fields,help:miro_ai.field_miro_ai_log__question
 msgid "Raw text of the question the user sent to the assistant."
 msgstr "Texte brut de la question envoyée par l'utilisateur à l'assistant."
@@ -418,6 +557,11 @@ msgstr "Texte brut de la question envoyée par l'utilisateur à l'assistant."
 #: model:ir.model.fields,field_description:miro_ai.field_miro_ai_settings__drive_approved_for_rag
 msgid "Readable by all assistant users"
 msgstr "Lisibles par tous les utilisateurs de l'assistant"
+
+#. module: miro_ai
+#: model:ir.model.fields,field_description:miro_ai.field_miro_ai_settings__reasoning_trace_enabled
+msgid "Reasoning trace"
+msgstr "Trace du raisonnement"
 
 #. module: miro_ai
 #. odoo-javascript
@@ -441,9 +585,16 @@ msgid "Response time (ms)"
 msgstr "Temps de réponse (ms)"
 
 #. module: miro_ai
-#: model:ir.model.fields,help:miro_ai.field_miro_ai_log__metadata_text
-msgid "Route and confidence of the answer, serialized as JSON."
-msgstr "Route et confiance de la réponse, sérialisées en JSON."
+#: model:ir.model.fields,help:miro_ai.field_miro_ai_log__metadata
+msgid ""
+"Route, confidence, link to check in Odoo and scanned-document warning of the"
+" answer."
+msgstr "Route, confiance, lien de vérification dans Odoo et avertissement de document scanné de la réponse."
+
+#. module: miro_ai
+#: model:ir.model.fields.selection,name:miro_ai.selection__miro_ai_log__state__running
+msgid "Running"
+msgstr "En cours"
 
 #. module: miro_ai
 #. odoo-javascript
@@ -453,6 +604,7 @@ msgid "Search the internal documents"
 msgstr "Rechercher dans les documents internes"
 
 #. module: miro_ai
+#: model:ir.model.fields,field_description:miro_ai.field_miro_ai_attachment__session_id
 #: model:ir.model.fields,field_description:miro_ai.field_miro_ai_log__session_id
 msgid "Session ID"
 msgstr "ID de session"
@@ -463,9 +615,19 @@ msgid "Settings"
 msgstr "Paramètres"
 
 #. module: miro_ai
-#: model:ir.model.fields,field_description:miro_ai.field_miro_ai_log__sources_text
-msgid "Sources (raw JSON)"
-msgstr "Sources (JSON brut)"
+#: model:ir.model.fields,field_description:miro_ai.field_miro_ai_log__source_mode
+msgid "Source"
+msgstr "Source"
+
+#. module: miro_ai
+#: model:ir.model.fields,help:miro_ai.field_miro_ai_log__source_mode
+msgid "Source chosen for the question: the Odoo data or the documents."
+msgstr "Source choisie pour la question : les données Odoo ou les documents."
+
+#. module: miro_ai
+#: model:ir.model.fields,field_description:miro_ai.field_miro_ai_log__sources
+msgid "Sources"
+msgstr "Sources"
 
 #. module: miro_ai
 #: model:ir.model.fields,field_description:miro_ai.field_miro_ai_log__sources_count
@@ -483,6 +645,22 @@ msgid "Success"
 msgstr "Succès"
 
 #. module: miro_ai
+#: model:ir.model.fields,field_description:miro_ai.field_miro_ai_attachment__text
+msgid "Text"
+msgstr "Texte"
+
+#. module: miro_ai
+#: model:ir.model.fields,help:miro_ai.field_miro_ai_attachment__text
+msgid "Text read from the document."
+msgstr "Texte lu dans le document."
+
+#. module: miro_ai
+#: model:ir.model.constraint,message:miro_ai.constraint_miro_ai_settings_llm_base_url_format
+msgid ""
+"The answer model endpoint must be a URL starting with http:// or https://."
+msgstr "Le point d'accès du modèle de réponse doit être une URL commençant par http:// ou https://."
+
+#. module: miro_ai
 #. odoo-python
 #: code:addons/miro_ai/controllers/main.py:0
 #, python-format
@@ -493,7 +671,7 @@ msgstr "L'assistant répond à d'autres questions. Réessayez dans un instant."
 
 #. module: miro_ai
 #. odoo-python
-#: code:addons/miro_ai/controllers/main.py:0
+#: code:addons/miro_ai/models/miro_ai_log.py:0
 #, python-format
 msgid ""
 "The assistant is temporarily unavailable. Please try again in a moment; if "
@@ -505,9 +683,23 @@ msgstr ""
 #. module: miro_ai
 #. odoo-python
 #: code:addons/miro_ai/controllers/main.py:0
+#: code:addons/miro_ai/controllers/main.py:0
 #, python-format
 msgid "The file could not be read."
 msgstr "Le fichier n'a pas pu être lu."
+
+#. module: miro_ai
+#: model:ir.model.fields,help:miro_ai.field_miro_ai_attachment__sent
+msgid ""
+"The file went with an answered question: it is only recalled afterwards."
+msgstr "Le fichier est parti avec une question répondue : il n'est ensuite que rappelé."
+
+#. module: miro_ai
+#: model:ir.model.constraint,message:miro_ai.constraint_miro_ai_settings_inference_host_format
+msgid ""
+"The inference server must be an address such as http://host:11434, without a"
+" path."
+msgstr "Le serveur d'inférence doit être une adresse du type http://hote:11434, sans chemin."
 
 #. module: miro_ai
 #: model:ir.model.constraint,message:miro_ai.constraint_miro_ai_settings_request_timeout_min
@@ -521,7 +713,7 @@ msgstr "La durée de conservation doit être d'au moins 1 jour."
 
 #. module: miro_ai
 #. odoo-python
-#: code:addons/miro_ai/controllers/main.py:0
+#: code:addons/miro_ai/models/miro_ai_log.py:0
 #, python-format
 msgid ""
 "The server did not answer within %(timeout)s s: the answer is too slow. Try "
@@ -530,6 +722,13 @@ msgstr ""
 "Le serveur n'a pas répondu en %(timeout)s s : la réponse est trop lente. "
 "Réessayez, ou demandez à votre administrateur d'augmenter le délai dans les "
 "paramètres MIRO AI."
+
+#. module: miro_ai
+#: model:ir.model.constraint,message:miro_ai.constraint_miro_ai_settings_vector_store_url_format
+msgid ""
+"The vector store server must be an address such as http://host:8001, without"
+" a path."
+msgstr "Le serveur de l'index vectoriel doit être une adresse comme http://hote:8001, sans chemin."
 
 #. module: miro_ai
 #. odoo-python
@@ -588,13 +787,19 @@ msgid "Unique identifier of the discussion session."
 msgstr "Identifiant unique de la session de discussion."
 
 #. module: miro_ai
+#: model:ir.model.fields,field_description:miro_ai.field_miro_ai_attachment__user_id
 #: model:ir.model.fields,field_description:miro_ai.field_miro_ai_log__user_id
 msgid "User"
 msgstr "Utilisateur"
 
 #. module: miro_ai
+#: model:ir.model.fields,field_description:miro_ai.field_miro_ai_settings__vector_store_url
+msgid "Vector store server"
+msgstr "Serveur de l'index vectoriel"
+
+#. module: miro_ai
 #. odoo-python
-#: code:addons/miro_ai/controllers/main.py:0
+#: code:addons/miro_ai/models/miro_ai_log.py:0
 #, python-format
 msgid ""
 "Warning: this information comes from a scanned document whose reading "
@@ -604,6 +809,20 @@ msgstr ""
 "qualité de lecture est limitée."
 
 #. module: miro_ai
+#: model:ir.model.fields,help:miro_ai.field_miro_ai_settings__reasoning_trace_enabled
+msgid ""
+"Writes the question preview, the tool arguments and the result excerpts of "
+"each answer, which hold business data, to one file per day in the "
+"reasoning_trace folder of the miro_ai data folder (~/.local/share/miro_ai by"
+" default), for diagnostics. The files are deleted after the log retention."
+msgstr ""
+"Écrit l'aperçu de la question, les arguments des outils et des extraits "
+"des résultats de chaque réponse, qui contiennent des données métier, dans "
+"un fichier par jour du dossier reasoning_trace du dossier de données "
+"miro_ai (~/.local/share/miro_ai par défaut), pour le diagnostic. Les "
+"fichiers sont supprimés après la durée de conservation de l'historique."
+
+#. module: miro_ai
 #. odoo-javascript
 #: code:addons/miro_ai/static/src/js/miro_ai_labels.js:0
 #, python-format
@@ -611,71 +830,16 @@ msgid "You"
 msgstr "Vous"
 
 #. module: miro_ai
-#: model:ir.model.fields,field_description:miro_ai.field_miro_ai_settings__inference_host
-msgid "Inference server"
-msgstr "Serveur d'inférence"
+#: model_terms:ir.ui.view,arch_db:miro_ai.view_miro_ai_settings_form
+msgid "http://inference-server:11434"
+msgstr "http://inference-server:11434"
 
 #. module: miro_ai
-#: model:ir.model.fields,help:miro_ai.field_miro_ai_settings__inference_host
-msgid "Address of the Ollama or vLLM server used for embeddings and, unless an answer model endpoint is set, for answers, for example http://inference-server:11434 (no path). Empty: the documents cannot be indexed or searched."
-msgstr "Adresse du serveur Ollama ou vLLM utilisé pour les embeddings et, sauf si un point d'accès du modèle de réponse est défini, pour les réponses, par exemple http://serveur-inference:11434 (sans chemin). Vide : les documents ne peuvent être ni indexés ni recherchés."
+#: model_terms:ir.ui.view,arch_db:miro_ai.view_miro_ai_settings_form
+msgid "http://localhost:8001"
+msgstr "http://localhost:8001"
 
 #. module: miro_ai
-#: model:ir.model.fields,field_description:miro_ai.field_miro_ai_settings__llm_base_url
-msgid "Answer model endpoint"
-msgstr "Point d'accès du modèle de réponse"
-
-#. module: miro_ai
-#: model:ir.model.fields,help:miro_ai.field_miro_ai_settings__llm_base_url
-msgid "Base URL, with its path, of an OpenAI-compatible endpoint (vLLM, a hosted provider...) that answers the questions instead of the inference server, for example https://api.example.com/v1. Embeddings stay on the inference server."
-msgstr "URL de base, avec son chemin, d'un point d'accès compatible OpenAI (vLLM, fournisseur hébergé...) qui répond aux questions à la place du serveur d'inférence, par exemple https://api.example.com/v1. Les embeddings restent sur le serveur d'inférence."
-
-#. module: miro_ai
-#: model:ir.model.fields,field_description:miro_ai.field_miro_ai_settings__llm_api_key
-msgid "Answer model API key"
-msgstr "Clé d'API du modèle de réponse"
-
-#. module: miro_ai
-#: model:ir.model.fields,help:miro_ai.field_miro_ai_settings__llm_api_key
-msgid "API key sent to the answer model endpoint. It is stored in the database, so it is in the backups: use a key limited to this usage. Empty: the LLM_API_KEY variable of the Odoo server."
-msgstr "Clé d'API envoyée au point d'accès du modèle de réponse. Elle est stockée en base, donc dans les sauvegardes : utiliser une clé limitée à cet usage. Vide : la variable LLM_API_KEY du serveur Odoo."
-
-#. module: miro_ai
-#: model:ir.model.fields,field_description:miro_ai.field_miro_ai_settings__llm_model
-msgid "Answer model"
-msgstr "Modèle de réponse"
-
-#. module: miro_ai
-#: model:ir.model.fields,help:miro_ai.field_miro_ai_settings__llm_model
-msgid "Name of the model on the endpoint above or on the inference server. Empty: the default model of the addon."
-msgstr "Nom du modèle sur le point d'accès ci-dessus ou sur le serveur d'inférence. Vide : le modèle par défaut du module."
-
-#. module: miro_ai
-#: model:ir.model.fields,field_description:miro_ai.field_miro_ai_settings__reasoning_trace_enabled
-msgid "Reasoning trace"
-msgstr "Trace du raisonnement"
-
-#. module: miro_ai
-#: model:ir.model.fields,help:miro_ai.field_miro_ai_settings__reasoning_trace_enabled
-msgid "Writes the question preview, the tool arguments and the result excerpts of each answer to reasoning_trace.jsonl in the miro_ai data folder (~/.local/share/miro_ai by default), for diagnostics. Uncheck to stop writing it."
-msgstr "Écrit l'aperçu de la question, les arguments des outils et des extraits des résultats de chaque réponse dans reasoning_trace.jsonl du dossier de données miro_ai (~/.local/share/miro_ai par défaut), pour le diagnostic. Décocher pour arrêter l'écriture."
-
-#. module: miro_ai
-#: model:ir.model.fields,field_description:miro_ai.field_miro_ai_settings__drive_credentials_file
-msgid "Google credentials file"
-msgstr "Fichier d'identifiants Google"
-
-#. module: miro_ai
-#: model:ir.model.fields,help:miro_ai.field_miro_ai_settings__drive_credentials_file
-msgid "Absolute path, on the Odoo server, of the read-only service account file (JSON) used to read the folders. Empty: the credentials of the server environment."
-msgstr "Chemin absolu, sur le serveur Odoo, du fichier JSON du compte de service en lecture seule utilisé pour lire les dossiers. Vide : les identifiants de l'environnement du serveur."
-
-#. module: miro_ai
-#: model:ir.model.constraint,message:miro_ai.constraint_miro_ai_settings_inference_host_format
-msgid "The inference server must be an address such as http://host:11434, without a path."
-msgstr "Le serveur d'inférence doit être une adresse du type http://hote:11434, sans chemin."
-
-#. module: miro_ai
-#: model:ir.model.constraint,message:miro_ai.constraint_miro_ai_settings_llm_base_url_format
-msgid "The answer model endpoint must be a URL starting with http:// or https://."
-msgstr "Le point d'accès du modèle de réponse doit être une URL commençant par http:// ou https://."
+#: model_terms:ir.ui.view,arch_db:miro_ai.view_miro_ai_settings_form
+msgid "https://api.example.com/v1"
+msgstr "https://api.example.com/v1"

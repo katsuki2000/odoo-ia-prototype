@@ -24,7 +24,7 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install -r odoo_addons/miro_ai/requirements.txt
-          pip install -r requirements-dev.txt
+          pip install -r requirements-test.txt
 
       - name: Clone Odoo 17 core sources
         run: |
@@ -36,3 +36,47 @@ jobs:
           ODOO_SOURCE_PATH: ../odoo-17.0
         run: |
           pytest -q -m "not integration"
+
+  odoo-tests:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:15
+        env:
+          POSTGRES_USER: odoo
+          POSTGRES_PASSWORD: odoo
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - uses: actions/checkout@v3
+
+      - name: Set up Python
+        uses: actions/setup-python@v4
+        with:
+          python-version: '3.11'
+
+      - name: Install system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libpq-dev libldap2-dev libsasl2-dev tesseract-ocr tesseract-ocr-fra poppler-utils
+
+      - name: Clone Odoo 17
+        run: git clone --depth 1 --branch 17.0 https://github.com/odoo/odoo.git ../odoo-17.0
+
+      - name: Install Python dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r ../odoo-17.0/requirements.txt
+          pip install -r odoo_addons/miro_ai/requirements.txt
+
+      - name: Run the Odoo tests of miro_ai
+        run: |
+          python ../odoo-17.0/odoo-bin --addons-path=../odoo-17.0/addons,odoo_addons \
+            --db_host=localhost --db_user=odoo --db_password=odoo -d miro_ai_test \
+            -i miro_ai --without-demo=all --test-enable --test-tags /miro_ai --stop-after-init
