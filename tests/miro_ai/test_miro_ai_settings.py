@@ -52,4 +52,4 @@ def test_the_instance_configuration_is_edited_in_the_settings_form():
 
 def test_the_api_key_is_masked_in_the_settings_form():
     form = (ADDON / "views/miro_ai_settings_views.xml").read_text(encoding="utf-8")
-    assert '<field name="llm_api_key" password="True"/>' in form
+    assert '<field name="llm_api_key" password="True"' in form

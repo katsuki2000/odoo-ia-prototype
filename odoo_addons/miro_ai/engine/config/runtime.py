@@ -24,7 +24,7 @@ class RuntimeConfig:
             inference_host=settings.inference_host or '',
             llm_base_url=settings.llm_base_url or '',
             llm_model=settings.llm_model or '',
-            llm_api_key=settings.llm_api_key or '',
+            llm_api_key=settings._llm_api_key() or '',
             trace_enabled=settings.reasoning_trace_enabled,
         )
 

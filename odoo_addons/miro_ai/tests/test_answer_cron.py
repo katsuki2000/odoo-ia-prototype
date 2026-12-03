@@ -34,6 +34,15 @@ class TestAnswerCron(MiroAiCase):
         self.assertEqual(
             log.metadata['verify_link'], {'model': 'res.partner', 'domain': [['is_company', '=', True]]})
 
+    def test_the_answer_is_written_in_the_time_zone_of_the_requester(self):
+        self.alice.tz = 'Indian/Antananarivo'
+        self.start(self.alice)
+
+        with self.answering() as engine:
+            self.answer_pending()
+
+        self.assertEqual(engine.call_args.args[9], 'Indian/Antananarivo')
+
     def test_the_history_and_the_files_given_to_the_answer_are_those_of_the_requester(self):
         self.env['miro.ai.attachment'].with_user(self.alice)._attach("s1", "note.txt", "alice's note")
         self.env['miro.ai.attachment'].with_user(self.bob)._attach("s1", "other.txt", "bob's note")
@@ -58,6 +67,16 @@ class TestAnswerCron(MiroAiCase):
 
         self.assertEqual(log.state, 'error')
         self.assertTrue(log.answer.startswith("The assistant is temporarily unavailable"))
+
+    def test_an_answer_the_engine_could_not_produce_is_stored_as_an_error(self):
+        from ..engine.core.schemas import AssistantResponse
+
+        log = self.logs.browse(self.start(self.alice))
+
+        with self.answering(side_effect=lambda *args: AssistantResponse(answer="unreachable", confidence=0.0, failed=True)):
+            self.answer_pending()
+
+        self.assertEqual((log.state, log.answer), ('error', "unreachable"))
 
     def test_one_question_per_run_and_the_cron_is_woken_again_while_others_wait(self):
         first, second = self.start(self.alice), self.start(self.bob)

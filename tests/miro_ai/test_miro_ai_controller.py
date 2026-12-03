@@ -118,13 +118,13 @@ def test_the_company_is_the_one_active_in_the_web_client_when_it_is_the_users_ow
 
 @pytest.mark.parametrize("arguments", [{"question": "  "}, {"question": None}])
 def test_an_empty_question_is_not_started(main, env, arguments):
-    assert _ask(main, **arguments) == {"answer": "Please ask a question.", "sources": []}
+    assert _ask(main, **arguments) == {"status": "error", "answer": "Please ask a question.", "sources": []}
     assert env.logs.records == {}
 
 
 @pytest.mark.parametrize("source_mode", [None, "", "autre"])
 def test_the_source_must_be_one_of_the_two_modes(main, env, source_mode):
-    assert _ask(main, source_mode=source_mode) == {"answer": "Please choose a source.", "sources": []}
+    assert _ask(main, source_mode=source_mode) == {"status": "error", "answer": "Please choose a source.", "sources": []}
 
 
 def test_the_question_is_recorded_with_its_requester_company_source_and_language(main, env):
@@ -181,6 +181,7 @@ def test_the_answer_of_a_finished_request_is_returned_with_its_checked_link(main
     payload = main.MiroAiController().ask_result(job_id=job_id)
 
     assert payload["answer"] == "Il y a 4 partenaires."
+    assert payload["status"] == "success"
     assert payload["sources"] == [{"source": "a.pdf"}]
     assert (payload["route"], payload["confidence"], payload["session_id"]) == ("system", 0.9, "s1")
     assert payload["verify_link"] == {"model": "res.partner", "label": "Contact", "domain": []}
@@ -198,7 +199,7 @@ def test_a_failed_answer_returns_its_message(main, env):
 
     result = main.MiroAiController().ask_result(job_id=job_id)
 
-    assert result == {"answer": "The assistant is temporarily unavailable.", "sources": []}
+    assert result == {"status": "error", "answer": "The assistant is temporarily unavailable.", "sources": []}
 
 
 @pytest.mark.parametrize("job_id", [None, "1", 99, ["list"]])

@@ -44,3 +44,17 @@ class TestAccess(MiroAiCase):
     def test_only_administrators_read_the_settings_and_their_api_key(self):
         with self.assertRaises(AccessError):
             self.env['miro.ai.settings'].with_user(self.alice).search([])
+
+    def test_the_api_key_is_write_only(self):
+        from ..engine.config.runtime import RuntimeConfig
+
+        settings = self.env['miro.ai.settings'].get_active_settings()
+        settings.llm_api_key = 'sk-test-write-only'
+        settings.invalidate_recordset()
+
+        self.assertFalse(settings.llm_api_key)
+        self.assertTrue(settings.llm_api_key_set)
+        self.assertEqual(RuntimeConfig.from_settings(settings).llm_api_key, 'sk-test-write-only')
+        settings.action_clear_llm_api_key()
+        settings.invalidate_recordset()
+        self.assertFalse(settings.llm_api_key_set)

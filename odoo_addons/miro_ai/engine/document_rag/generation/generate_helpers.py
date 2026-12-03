@@ -137,23 +137,10 @@ def compute_rag_confidence(chunks: list) -> float:
     if not chunks:
         return 0.0
 
-    top_chunk = chunks[0]
-    score = top_chunk.get("score")
-    if score is not None:
-        try:
-            val = float(score)
-            return max(0.0, min(1.0, val))
-        except (ValueError, TypeError):
-            pass
-
-    num = len(chunks)
-    if num >= 3:
-        return 0.90
-    elif num == 2:
-        return 0.80
-    elif num == 1:
-        return 0.70
-    return 0.50
+    score = chunks[0].get("score")
+    if isinstance(score, (int, float)):
+        return max(0.0, min(1.0, float(score)))
+    return {1: 0.70, 2: 0.80}.get(len(chunks), 0.90)
 
 
 def parse_raw_json_answer(raw_text: str) -> Optional[str]:

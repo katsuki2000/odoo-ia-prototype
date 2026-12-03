@@ -206,7 +206,15 @@ def test_orm_read_requires_explicit_fields(requester_uid, mock_connector):
     assert result.evidence[0].value == [{"id": 1, "name": "Acme"}]
 
 
-def test_orm_search_read_requires_fields_and_caps(
+@pytest.mark.parametrize("fields", [None, []])
+def test_orm_search_read_without_fields_reads_the_display_name(requester_uid, mock_connector, fields):
+    mock_connector.search_read.return_value = [{"id": 1, "display_name": "Acme"}]
+    result = orm_search_read("res.partner", fields=fields)
+    assert mock_connector.search_read.call_args.kwargs["fields"] == ["display_name"]
+    assert result.observation.row_count == 1
+
+
+def test_orm_search_read_caps(
     requester_uid, mock_connector, monkeypatch
 ):
     monkeypatch.setattr("engine.config.settings.ORM_RUNTIME_MAX_ROWS", 2)
@@ -236,7 +244,7 @@ def test_list_models_keeps_models_matching_every_keyword_in_name_or_label(reques
         {"model": "product.product", "display_name": "Product Variant"},
     ]
     result = orm_list_models("Product variant")
-    assert result.evidence[0].value == [("product.product", "Product Variant")]
+    assert result.evidence[0].value == {"models": [("product.product", "Product Variant")], "fields": []}
     assert result.observation.truncated is False
     mock_connector.available_models.assert_called_once_with(7)
 
@@ -248,10 +256,27 @@ def test_list_models_includes_sibling_models_from_the_matching_namespace(request
         {"model": "sale.order", "display_name": "Sales Order"},
     ]
     result = orm_list_models("invoice")
-    assert result.evidence[0].value == [
+    assert result.evidence[0].value["models"] == [
         ("account.invoice.report", "Invoices Statistics"),
         ("account.move", "Journal Entry"),
     ]
+
+
+def test_list_models_finds_a_model_through_the_label_of_one_of_its_fields(requester_uid, mock_connector):
+    mock_connector.available_models.return_value = [
+        {"model": "miro.ai.settings", "display_name": "MIRO AI - Settings and Configuration"},
+    ]
+    mock_connector.matching_fields.return_value = [
+        {"model": "miro.ai.settings", "model_label": "MIRO AI - Settings and Configuration",
+         "field": "drive_folder_ids", "field_label": "Google Drive folder IDs"},
+    ]
+
+    result = orm_list_models("Google Drive")
+
+    assert result.evidence[0].value == {"models": [], "fields": [
+        ("miro.ai.settings", "MIRO AI - Settings and Configuration", "drive_folder_ids", "Google Drive folder IDs")]}
+    assert result.observation.row_count == 1
+    mock_connector.matching_fields.assert_called_once_with(7, "Google Drive")
 
 
 def test_list_models_marks_a_truncated_list_only_when_more_models_exist(requester_uid, mock_connector, monkeypatch):

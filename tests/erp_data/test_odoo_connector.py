@@ -22,7 +22,7 @@ def execute(monkeypatch):
 
 def test_optional_model_allowlist_enforcement(monkeypatch, execute):
     monkeypatch.setattr(settings, "ODOO_ALLOWED_MODELS", frozenset({"res.partner"}))
-    with pytest.raises(OdooConnectorError, match="ODOO_ALLOWED_MODELS"):
+    with pytest.raises(OdooConnectorError, match="not readable by the assistant"):
         OdooConnector(db="test").search_read(7, "x_custom.record", domain=[], fields=["name"])
     execute.assert_not_called()
 
@@ -42,6 +42,19 @@ def test_available_models_applies_the_allow_list_to_the_rows_not_to_ir_model(mon
     monkeypatch.setattr(settings, "ODOO_ALLOWED_MODELS", frozenset({"res.partner"}))
     assert OdooConnector(db="test").available_models(7) == rows[:1]
     assert execute.call_args[0][2:4] == ("ir.model", "get_available_models")
+
+
+def test_matching_fields_asks_odoo_under_the_requester_and_applies_the_allow_list(monkeypatch, execute):
+    execute.return_value = [{"model": "miro.ai.settings", "model_label": "Settings", "field": "drive_folder_ids",
+                             "field_label": "Google Drive folder IDs"},
+                            {"model": "res.partner", "model_label": "Contact", "field": "x_drive",
+                             "field_label": "Drive"}]
+    monkeypatch.setattr(settings, "ODOO_ALLOWED_MODELS", frozenset({"miro.ai.settings"}))
+
+    rows = OdooConnector(db="test").matching_fields(7, "Drive")
+
+    assert [row["field"] for row in rows] == ["drive_folder_ids"]
+    assert execute.call_args[0][1:5] == (7, "ir.model", "miro_ai_search_fields", ["Drive"])
 
 
 @pytest.mark.parametrize("model", ["Res.Partner", "res partner", "res.partner; drop", ""])
@@ -173,3 +186,31 @@ def test_odoo_reads_names_and_labels_in_the_language_of_the_requester(execute):
     with_language, without_language = (call.args[5].get("context", {}) for call in execute.call_args_list)
     assert with_language["lang"] == "fr_FR"
     assert "lang" not in without_language
+
+
+def test_datetimes_are_given_in_the_time_zone_of_the_requester_and_dates_unchanged(fake_odoo):
+    from engine.core.user_time import bound_timezone
+
+    fake_odoo.return_value = [{"write_date": datetime(2026, 12, 1, 8, 30, 15), "date": date(2026, 12, 1)}]
+    with bound_timezone("Indian/Antananarivo"):
+        rows = odoo_connector._execute("db", 7, "res.partner", "read", [[1]], {})
+
+    assert rows == [{"write_date": "2026-12-01 11:30:15+03:00", "date": "2026-12-01"}]
+
+
+def test_odoo_groups_dates_in_the_time_zone_of_the_requester(execute):
+    from engine.core.user_time import bound_timezone
+
+    with bound_timezone("Europe/Paris"):
+        OdooConnector(db="test").read_group(7, "sale.order", [], ["amount_total:sum"], ["date_order:day"])
+
+    assert execute.call_args.args[5]["context"]["tz"] == "Europe/Paris"
+
+
+def test_the_secret_store_of_odoo_is_never_read_nor_listed(execute):
+    with pytest.raises(OdooConnectorError, match="not readable by the assistant"):
+        OdooConnector(db="test").search_read(2, "ir.config_parameter", domain=[], fields=["value"])
+    execute.assert_not_called()
+    execute.return_value = [{"model": "ir.config_parameter", "display_name": "System Parameter"},
+                            {"model": "res.partner", "display_name": "Contact"}]
+    assert [row["model"] for row in OdooConnector(db="test").available_models(2)] == ["res.partner"]

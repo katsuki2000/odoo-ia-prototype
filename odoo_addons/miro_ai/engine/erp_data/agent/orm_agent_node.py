@@ -173,7 +173,8 @@ def _build_response(question: str, result: ReactResult) -> tuple[AssistantRespon
     the model's answer is replaced by an explanation of the failure; without a failure it is kept. When the model
     itself could not be reached, a fixed message says so: it is neither an absence of data nor a refusal."""
     if result.llm_unavailable:
-        return AssistantResponse(answer=translated(LLM_UNAVAILABLE_ANSWER), sources=[], confidence=ORM_CONFIDENCE_WITHOUT_DATA), 0
+        return AssistantResponse(answer=translated(LLM_UNAVAILABLE_ANSWER), sources=[], confidence=ORM_CONFIDENCE_WITHOUT_DATA,
+                                 failed=True), 0
     reads = [item for item in peek_turn_evidence() if item.scope.get("method") not in SCHEMA_METHODS]
     if not reads and any(not successful_tool_observation(item) for item in result.observations):
         explanation, extra_calls = explain_refusals(question, [str(item) for item in result.observations])

@@ -1,7 +1,7 @@
 /** @odoo-module **/
 
 import { registry } from "@web/core/registry";
-import { Component, useState, useRef, onPatched, onMounted, markup } from "@odoo/owl";
+import { Component, useState, useRef, onPatched, onMounted, onWillUnmount, markup } from "@odoo/owl";
 import { useService } from "@web/core/utils/hooks";
 import { ConnectionAbortedError } from "@web/core/network/rpc_service";
 import {
@@ -40,8 +40,8 @@ function newSessionId() {
     return "systray_session_" + Date.now();
 }
 
-/** Rebuilds the message list of a stored conversation so it can be resumed. */
-function buildMessagesFromHistory(history) {
+/** Rebuilds the message list of a stored conversation so it can be resumed, with its question still being answered. */
+function buildMessagesFromHistory(history, pendingQuestion = null) {
     const messages = [];
     let nextId = 1;
     for (const turn of history || []) {
@@ -49,6 +49,12 @@ function buildMessagesFromHistory(history) {
         messages.push(createMessage(nextId++, "bot", turn.answer || "", {
             verifyLink: turn.verify_link || null,
         }));
+    }
+    if (pendingQuestion) {
+        messages.push({ ...pendingQuestion, id: nextId++ });
+    }
+    if (!messages.length) {
+        messages.push(createMessage(nextId++, "bot", systrayInitialContent()));
     }
     return { messages, nextId };
 }
@@ -97,10 +103,11 @@ export class MiroAiSystray extends Component {
         this.action = useService("action");
         this.company = useService("company");
         this.pendingRequest = null;
+        this.pendingQuestion = null;
 
         this.state = useState({
             isOpen: false,
-            loading: false,
+            pendingSessionId: null,
             inputQuestion: "",
             sessionId: newSessionId(),
             messages: [createMessage(1, "bot", systrayInitialContent())],
@@ -125,6 +132,12 @@ export class MiroAiSystray extends Component {
         });
 
         onMounted(() => applyBrandColorFromHeader());
+        onWillUnmount(() => this.cancelRequest());
+    }
+
+    /** True when the conversation on screen is the one whose question is being answered. */
+    get isAnswering() {
+        return Boolean(this.state.pendingSessionId) && this.state.pendingSessionId === this.state.sessionId;
     }
 
     formatSessionDate(isoString) {
@@ -197,25 +210,21 @@ export class MiroAiSystray extends Component {
     }
 
     async loadSession(sessionId) {
-        if (!sessionId || this.state.loading) {
+        if (!sessionId) {
             return;
         }
-        this.state.loading = true;
         try {
             const history = await this.rpc("/miro_ai/history", { session_id: sessionId });
-            const { messages, nextId } = buildMessagesFromHistory(history);
-            if (messages.length) {
-                this.state.messages = messages;
-                this.state.nextMsgId = nextId;
-            }
+            const pending = sessionId === this.state.pendingSessionId ? this.pendingQuestion : null;
+            const { messages, nextId } = buildMessagesFromHistory(history, pending);
+            this.state.messages = messages;
+            this.state.nextMsgId = nextId;
             this.state.sessionId = sessionId;
             this.state.attachments = [];
             this.state.showHistory = false;
         } catch (error) {
             console.error("MIRO AI Systray: loading the session failed:", error);
             this.notification.add(loadSessionErrorLabel(), { type: "danger" });
-        } finally {
-            this.state.loading = false;
         }
     }
 
@@ -320,53 +329,52 @@ export class MiroAiSystray extends Component {
         }
     }
 
+    /** Shows a reply only if its conversation is still on screen; otherwise the history holds it. */
+    showReply(sessionId, content, extra = {}) {
+        if (this.state.sessionId === sessionId) {
+            this.state.messages.push(createMessage(this.state.nextMsgId++, "bot", content, extra));
+        }
+    }
+
+    /** One question at a time; the user may open other conversations while it is answered. */
     async sendMessage() {
         const question = this.state.inputQuestion.trim();
-        if (!question || this.state.loading || this.state.uploading) {
+        if (!question || this.state.pendingSessionId || this.state.uploading) {
             return;
         }
 
         // The files waiting in the box leave with this message; the conversation keeps them for the follow-ups.
         const files = this.state.attachments.map((file) => file.name);
-        this.state.messages.push(createMessage(this.state.nextMsgId++, "user", question, { attachments: files }));
+        const sessionId = this.state.sessionId;
+        this.pendingQuestion = createMessage(this.state.nextMsgId++, "user", question, { attachments: files });
+        this.state.messages.push(this.pendingQuestion);
         this.state.inputQuestion = "";
         this.state.attachments = [];
-        this.state.loading = true;
-
-        const rpcPayload = {
-            question: question,
-            session_id: this.state.sessionId,
-            source_mode: this.state.source,
-            company_id: this.company.currentCompany.id,
-        };
+        this.state.pendingSessionId = sessionId;
 
         try {
-            const response = await this.askAndWait(rpcPayload);
-
-            if (response && response.answer) {
-                this.state.messages.push(createMessage(this.state.nextMsgId++, "bot", response.answer, {
-                    verifyLink: response.verify_link || null,
-                }));
-                if (response.session_id) {
-                    this.state.sessionId = response.session_id;
-                }
-            } else {
+            const response = await this.askAndWait({
+                question: question,
+                session_id: sessionId,
+                source_mode: this.state.source,
+                company_id: this.company.currentCompany.id,
+            });
+            if (!response || !response.answer) {
                 throw new Error("Empty answer from the assistant.");
             }
+            this.showReply(sessionId, response.answer, { verifyLink: response.verify_link || null });
         } catch (error) {
             if (isRequestCancelled(error)) {
-                this.state.messages.push(createMessage(this.state.nextMsgId++, "bot", cancelledContent(), {
-                    cancelled: true,
-                }));
+                this.showReply(sessionId, cancelledContent(), { cancelled: true });
             } else {
                 console.error("MIRO AI Systray error:", error);
-                const errMsg = communicationErrorLabel();
-                this.state.messages.push(createMessage(this.state.nextMsgId++, "bot", errMsg));
+                this.showReply(sessionId, communicationErrorLabel());
                 this.notification.add(connectionErrorLabel(), { type: "danger" });
             }
         } finally {
             this.pendingRequest = null;
-            this.state.loading = false;
+            this.pendingQuestion = null;
+            this.state.pendingSessionId = null;
         }
     }
 }

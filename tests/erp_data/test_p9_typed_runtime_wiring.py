@@ -979,6 +979,22 @@ def test_domain_leaves_written_as_strings_are_parsed():
     assert _coerce_domain(["|", ["a", "=", 1], "['b', '=', 2]"]) == ["|", ["a", "=", 1], ["b", "=", 2]]
 
 
+def test_a_list_of_three_string_leaves_is_not_read_as_one_leaf():
+    from engine.erp_data.tools.langchain_tools import _coerce_domain
+
+    leaves = ["['a', '<', 1]", "['b', '!=', 'x']", "['c', 'in', ['y']]"]
+    assert _coerce_domain(leaves) == [["a", "<", 1], ["b", "!=", "x"], ["c", "in", ["y"]]]
+
+
+def test_a_string_leaf_may_spell_its_constants_the_json_way():
+    from engine.erp_data.tools.langchain_tools import _coerce_domain
+
+    assert _coerce_domain(["['sale_id', '!=', false]"]) == [["sale_id", "!=", False]]
+    assert _coerce_domain("[('a', '=', true), ('b', '=', null), ('c', '=', 'false positive')]") == [
+        ("a", "=", True), ("b", "=", None), ("c", "=", "false positive"),
+    ]
+
+
 def test_fields_get_exposes_the_currency_field_and_the_prompt_uses_it():
     from engine.erp_data.connector.odoo_connector import FIELD_ATTRIBUTES
 

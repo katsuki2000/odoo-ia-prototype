@@ -3,7 +3,7 @@
 The calls read committed data only (base records), since they do not share the transaction of the test.
 """
 from odoo import SUPERUSER_ID
-from odoo.tests import TransactionCase, tagged
+from odoo.tests import TransactionCase, new_test_user, tagged
 from odoo.tools import mute_logger
 
 from ..engine.erp_data.connector.odoo_connector import OdooConnector, OdooConnectorError
@@ -42,3 +42,21 @@ class TestOdooConnector(TransactionCase):
         [row] = self.connector.read(self.admin, 'res.users', [self.admin], fields=['create_date'])
 
         self.assertIsInstance(row['create_date'], str)
+
+    def test_a_concept_held_by_a_field_is_found_through_the_field_label(self):
+        found = self.connector.matching_fields(self.admin, 'Google Drive')
+
+        self.assertIn(('miro.ai.settings', 'drive_folder_ids'), {(row['model'], row['field']) for row in found})
+
+    def test_the_fields_of_a_model_the_user_may_not_read_are_not_listed(self):
+        user = new_test_user(self.env, login='miro_fields_user')
+
+        found = self.env['ir.model'].with_user(user).miro_ai_search_fields('Drive')
+
+        self.assertFalse([row for row in found if row['model'] == 'miro.ai.settings'])
+        self.assertEqual(self.env['ir.model'].with_user(user).miro_ai_search_fields('  '), [])
+
+    def test_the_agent_of_an_administrator_never_reads_the_system_parameters(self):
+        with self.assertRaises(OdooConnectorError):
+            self.connector.search_read(self.admin, 'ir.config_parameter', [], fields=['value'])
+        self.assertNotIn('ir.config_parameter', {row['model'] for row in self.connector.available_models(self.admin)})

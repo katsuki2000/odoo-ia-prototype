@@ -1,0 +1,8 @@
+[
+  {"question": "How many customers are there?", "source_mode": "system"},
+  {"question": "List the last 5 sales orders with their total amount.", "source_mode": "system"},
+  {"question": "What is the total amount of the posted customer invoices this year?", "source_mode": "system"},
+  {"question": "Which users are active?", "source_mode": "system"},
+  {"question": "Summarize the main procedure described in the documents.", "source_mode": "documents"},
+  {"question": "Which rules do the documents give for validating a request?", "source_mode": "documents"}
+]

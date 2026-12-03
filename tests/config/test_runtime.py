@@ -96,8 +96,8 @@ def test_the_trace_logger_follows_the_bound_setting(tmp_path, monkeypatch):
 
 def test_the_configuration_is_built_from_the_addon_settings():
     settings = SimpleNamespace(
-        inference_host=False, llm_base_url="https://api.example.com/v1", llm_model=False, llm_api_key="secret",
-        reasoning_trace_enabled=True)
+        inference_host=False, llm_base_url="https://api.example.com/v1", llm_model=False, llm_api_key=False,
+        _llm_api_key=lambda: "secret", reasoning_trace_enabled=True)
     assert RuntimeConfig.from_settings(settings) == RuntimeConfig(
         inference_host="", llm_base_url="https://api.example.com/v1", llm_model="", llm_api_key="secret",
         trace_enabled=True)

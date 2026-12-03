@@ -89,6 +89,7 @@ def generate(state: RAGState) -> dict:
                 answer=translated(GENERATION_ERROR_ANSWER),
                 sources=[],
                 confidence=0.0,
+                failed=True,
             )
 
     timing = finish_branch(

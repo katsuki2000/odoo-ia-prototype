@@ -364,11 +364,7 @@ def orm_search_read(
     model = validate_model_name(model)
     require_described(model)
     domain = _checked_domain(model, domain)
-    fields = validate_field_list(fields)
-    if not fields:
-        raise OrmRuntimeError(
-            "fields must be an explicit non-empty list for search_read"
-        )
+    fields = validate_field_list(fields or None) or ["display_name"]
     order = validate_order(order)
     capped = cap_row_limit(limit)
     uid = require_execution_uid()
@@ -526,7 +522,7 @@ def orm_name_search(
 
 def orm_list_models(query: str) -> OrmToolResult:
     if not isinstance(query, str) or not query.strip():
-        raise OrmRuntimeError("query must be a keyword of the model name or label")
+        raise OrmRuntimeError("query must be a keyword of the model or field name or label")
     words = fold(query).split()
     uid = require_execution_uid()
     rows = _run_validated(lambda: _get_connector().available_models(uid))
@@ -546,19 +542,19 @@ def orm_list_models(query: str) -> OrmToolResult:
         if row["model"].split(".", 1)[0] in namespaces
         and (row["model"], row["display_name"]) not in matches
     )
-    candidates = matches + expanded
-    shown, truncated = _window(matches, cap_row_limit(None))
-    if expanded:
-        shown, truncated = _window(candidates, cap_row_limit(None))
+    shown, models_truncated = _window(matches + expanded, cap_row_limit(None))
+    fields = [(row["model"], row["model_label"], row["field"], row["field_label"])
+              for row in _run_validated(lambda: _get_connector().matching_fields(uid, query))]
+    fields_shown, fields_truncated = _window(fields, cap_row_limit(None))
     return _build_result(
         tool="list_models",
         method="get_available_models",
         model="ir.model",
         request={"query": query},
-        value=shown,
-        claim=f"models matching {query!r} -> {len(shown)} models",
-        row_count=len(shown),
-        truncated=truncated,
+        value={"models": shown, "fields": fields_shown},
+        claim=f"models matching {query!r} -> {len(shown)} models, {len(fields_shown)} fields",
+        row_count=len(shown) + len(fields_shown),
+        truncated=models_truncated or fields_truncated,
         uid=uid,
     )
 

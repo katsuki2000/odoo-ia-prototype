@@ -21,6 +21,7 @@ def _answer_values(response):
 
     return {
         'answer': response.answer,
+        'state': 'error' if response.failed else 'success',
         'sources': [source.model_dump() for source in response.sources],
         'metadata': {
             'route': response.route,
@@ -198,7 +199,7 @@ class MiroAiLog(models.Model):
             with chunk_store_cursor(self.env.cr), bound_translator(self._translate):
                 values = _answer_values(answer_question(
                     self.question, history, attachments, self.source_mode, self.user_id.id, self.company_id.id,
-                    self.language, self.env.cr.dbname, config))
+                    self.language, self.env.cr.dbname, config, self.user_id.tz))
         except Exception:
             _logger.exception("Miro AI: the answer failed")
             values = {'answer': self._unavailable_message(), 'state': 'error'}

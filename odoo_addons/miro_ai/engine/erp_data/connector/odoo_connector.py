@@ -8,6 +8,7 @@ from datetime import date, datetime
 
 from ...config import settings
 from ...core.messages import user_language
+from ...core.user_time import user_datetime, user_timezone
 from .odoo_context import odoo_company_id_ctx, odoo_company_ids_ctx, odoo_db_ctx
 
 logger = logging.getLogger(__name__)
@@ -31,6 +32,12 @@ FIELD_ATTRIBUTES = (
 FIELDS_GET_REQUEST_ATTRIBUTES = FIELD_ATTRIBUTES + ("searchable",)
 
 
+def model_allowed(model: str) -> bool:
+    """The optional deployment allow-list, without the secret stores; Odoo applies the requester's rights after it."""
+    allowed = settings.ODOO_ALLOWED_MODELS
+    return (not allowed or model in allowed) and model not in settings.ODOO_DENIED_MODELS
+
+
 class OdooConnectorError(Exception):
     """An ORM call was refused by the connector or failed in Odoo."""
 
@@ -50,7 +57,7 @@ def _execute(db: str, uid: int, model: str, method: str, args: list, kwargs: dic
 
     def encode(value):
         if isinstance(value, datetime):
-            return Datetime.to_string(value)
+            return user_datetime(value) if user_timezone() else Datetime.to_string(value)
         if isinstance(value, date):
             return Date.to_string(value)
         if isinstance(value, bytes):
@@ -65,7 +72,7 @@ class OdooConnector:
 
     _ALLOWED_METHODS = frozenset({
         "search_read", "search", "read", "search_count",
-        "name_search", "read_group", "fields_get", "get_available_models",
+        "name_search", "read_group", "fields_get", "get_available_models", "miro_ai_search_fields",
     })
 
     def __init__(self, db: str | None = None):
@@ -83,12 +90,12 @@ class OdooConnector:
         """Apply optional deployment restrictions before Odoo's own access checks."""
         if not MODEL_NAME_RE.fullmatch(model):
             raise OdooConnectorError(f"Model {model} is not a valid Odoo model name.")
-        if settings.ODOO_ALLOWED_MODELS and model not in settings.ODOO_ALLOWED_MODELS:
-            raise OdooConnectorError(f"Model {model} is not allowed by ODOO_ALLOWED_MODELS.")
+        if not model_allowed(model):
+            raise OdooConnectorError(f"Model {model} is not readable by the assistant.")
 
     def _session_orm_context(self) -> dict:
-        """Companies of the requester (Odoo 17 takes the first allowed one as active) and their language, so that
-        names, labels and selection values are read as the requester sees them."""
+        """Companies of the requester (Odoo 17 takes the first allowed one as active), their language and time zone,
+        so that names, labels, selection values and date groupings are read as the requester sees them."""
         company_id = odoo_company_id_ctx.get()
         ids = [int(x) for x in odoo_company_ids_ctx.get() or []]
         if company_id is not None:
@@ -96,6 +103,8 @@ class OdooConnector:
         context = {"allowed_company_ids": ids} if ids else {}
         if language := user_language():
             context["lang"] = language
+        if time_zone := user_timezone():
+            context["tz"] = time_zone
         return context
 
     def _execute_kw(
@@ -176,10 +185,14 @@ class OdooConnector:
         """Models the requester may read, with their labels (standard `ir.model.get_available_models`).
 
         The method is public to every internal user and applies their read rights; the deployment
-        allow-list is applied to its rows, not to `ir.model` itself."""
+        restrictions are applied to its rows, not to `ir.model` itself."""
         rows = self._execute_kw(uid, "ir.model", "get_available_models", [], check_model=False)
-        allowed = settings.ODOO_ALLOWED_MODELS
-        return [row for row in rows if not allowed or row["model"] in allowed]
+        return [row for row in rows if model_allowed(row["model"])]
+
+    def matching_fields(self, uid: int, query: str) -> list[dict]:
+        """Fields whose label or name holds every word of the query, on the models the requester may read."""
+        rows = self._execute_kw(uid, "ir.model", "miro_ai_search_fields", [query], check_model=False)
+        return [row for row in rows if model_allowed(row["model"])]
 
     def fields_get(self, uid: int, model: str, field_names: list | None = None) -> dict:
         """Schema of a model, or only of the given fields."""

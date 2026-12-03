@@ -67,7 +67,7 @@
                         </div>
                     </t>
 
-                    <div t-if="state.loading" class="miro-ai-message bot-message loading-indicator small">
+                    <div t-if="isAnswering" class="miro-ai-message bot-message loading-indicator small">
                         <i class="fa fa-spinner fa-spin me-1"/> <span>Analysis in progress...</span>
                     </div>
                 </div>
@@ -97,14 +97,14 @@
                     <div class="d-flex align-items-end">
                         <input type="file" class="d-none" accept=".pdf,.docx,.txt,.md,.png,.jpg,.jpeg,.webp" t-ref="fileInput" t-on-change="onFilePicked"/>
                         <button type="button" class="btn miro-input-btn me-1"
-                                t-att-disabled="state.uploading or state.loading" t-on-click="pickFile"
+                                t-att-disabled="state.uploading or isAnswering" t-on-click="pickFile"
                                 title="Attach a file to this conversation">
                             <i t-attf-class="fa #{state.uploading ? 'fa-spinner fa-spin' : 'fa-paperclip'}"/>
                         </button>
                         <textarea rows="1" class="form-control form-control-sm miro-drawer-input-field me-2" placeholder="Ask a question..."
                                   t-ref="drawerInput" t-model="state.inputQuestion" t-on-keydown="onKeyDown"/>
-                        <button t-if="!state.loading" class="btn btn-primary miro-drawer-send-btn" type="button"
-                                t-att-disabled="state.uploading" t-on-click="sendMessage">
+                        <button t-if="!isAnswering" class="btn btn-primary miro-drawer-send-btn" type="button"
+                                t-att-disabled="state.uploading or state.pendingSessionId" t-on-click="sendMessage">
                             <i class="fa fa-paper-plane"/>
                         </button>
                         <button t-else="" class="btn miro-stop-btn miro-drawer-send-btn" type="button" t-on-click="cancelRequest" title="Cancel the current question">

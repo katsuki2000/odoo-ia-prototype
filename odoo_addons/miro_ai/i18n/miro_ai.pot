@@ -6,8 +6,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Odoo Server 17.0\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-02 12:04+0000\n"
-"PO-Revision-Date: 2026-12-02 12:04+0000\n"
+"POT-Creation-Date: 2026-12-03 07:17+0000\n"
+"PO-Revision-Date: 2026-12-03 07:17+0000\n"
 "Last-Translator: \n"
 "Language-Team: \n"
 "MIME-Version: 1.0\n"
@@ -30,11 +30,6 @@ msgid "%s is long: only its beginning is used."
 msgstr ""
 
 #. module: miro_ai
-#: model_terms:ir.ui.view,arch_db:miro_ai.view_miro_ai_settings_form
-msgid "/etc/miro_ai/drive-reader.json"
-msgstr ""
-
-#. module: miro_ai
 #: model:ir.model.constraint,message:miro_ai.constraint_miro_ai_attachment_user_session_name_unique
 msgid "A file name is attached only once to a conversation."
 msgstr ""
@@ -45,11 +40,18 @@ msgid "A passage key is unique."
 msgstr ""
 
 #. module: miro_ai
+#: model:ir.model.fields,field_description:miro_ai.field_miro_ai_settings__llm_api_key_set
+msgid "API key saved"
+msgstr ""
+
+#. module: miro_ai
 #: model:ir.model.fields,help:miro_ai.field_miro_ai_settings__llm_api_key
 msgid ""
-"API key sent to the answer model endpoint. It is stored in the database, so "
-"it is in the backups: use a key limited to this usage. Empty: the "
-"LLM_API_KEY variable of the Odoo server."
+"API key sent to the answer model endpoint. Write-only: a key entered here "
+"replaces the current one and is never shown again, not even to the "
+"assistant. It is stored in the system parameters of the database, so it is "
+"in the backups: use a key limited to this usage. None: the LLM_API_KEY "
+"variable of the server."
 msgstr ""
 
 #. module: miro_ai
@@ -241,6 +243,11 @@ msgstr ""
 #. module: miro_ai
 #: model:ir.model.fields,field_description:miro_ai.field_miro_ai_document_chunk__embedding_model
 msgid "Embedding Model"
+msgstr ""
+
+#. module: miro_ai
+#: model_terms:ir.ui.view,arch_db:miro_ai.view_miro_ai_settings_form
+msgid "Enter a new key to replace the saved one"
 msgstr ""
 
 #. module: miro_ai
@@ -540,6 +547,11 @@ msgid "Metadata"
 msgstr ""
 
 #. module: miro_ai
+#: model:ir.model,name:miro_ai.model_ir_model
+msgid "Models"
+msgstr ""
+
+#. module: miro_ai
 #: model:ir.model.fields,help:miro_ai.field_miro_ai_settings__llm_model
 msgid ""
 "Name of the model on the endpoint above or on the inference server. Empty: "
@@ -629,6 +641,11 @@ msgstr ""
 #. module: miro_ai
 #: model:ir.model.fields,field_description:miro_ai.field_miro_ai_settings__reasoning_trace_enabled
 msgid "Reasoning trace"
+msgstr ""
+
+#. module: miro_ai
+#: model_terms:ir.ui.view,arch_db:miro_ai.view_miro_ai_settings_form
+msgid "Remove the key"
 msgstr ""
 
 #. module: miro_ai

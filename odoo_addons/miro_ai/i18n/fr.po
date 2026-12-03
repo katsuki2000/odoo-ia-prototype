@@ -31,11 +31,6 @@ msgid "%s is long: only its beginning is used."
 msgstr "%s est long : seul son début est utilisé."
 
 #. module: miro_ai
-#: model_terms:ir.ui.view,arch_db:miro_ai.view_miro_ai_settings_form
-msgid "/etc/miro_ai/drive-reader.json"
-msgstr "/etc/miro_ai/drive-reader.json"
-
-#. module: miro_ai
 #: model:ir.model.constraint,message:miro_ai.constraint_miro_ai_attachment_user_session_name_unique
 msgid "A file name is attached only once to a conversation."
 msgstr "Un nom de fichier n'est joint qu'une fois à une conversation."
@@ -46,12 +41,24 @@ msgid "A passage key is unique."
 msgstr "Une clé de passage est unique."
 
 #. module: miro_ai
+#: model:ir.model.fields,field_description:miro_ai.field_miro_ai_settings__llm_api_key_set
+msgid "API key saved"
+msgstr "Clé d'API enregistrée"
+
+#. module: miro_ai
 #: model:ir.model.fields,help:miro_ai.field_miro_ai_settings__llm_api_key
 msgid ""
-"API key sent to the answer model endpoint. It is stored in the database, so "
-"it is in the backups: use a key limited to this usage. Empty: the "
-"LLM_API_KEY variable of the Odoo server."
-msgstr "Clé d'API envoyée au point d'accès du modèle de réponse. Elle est stockée en base, donc dans les sauvegardes : utiliser une clé limitée à cet usage. Vide : la variable LLM_API_KEY du serveur Odoo."
+"API key sent to the answer model endpoint. Write-only: a key entered here "
+"replaces the current one and is never shown again, not even to the "
+"assistant. It is stored in the system parameters of the database, so it is "
+"in the backups: use a key limited to this usage. None: the LLM_API_KEY "
+"variable of the server."
+msgstr ""
+"Clé d'API envoyée au point d'accès du modèle de réponse. En écriture "
+"seule : une clé saisie ici remplace la clé actuelle et n'est plus jamais "
+"affichée, pas même à l'assistant. Elle est stockée dans les paramètres "
+"système de la base, donc dans les sauvegardes : utiliser une clé limitée "
+"à cet usage. Aucune : la variable LLM_API_KEY du serveur."
 
 #. module: miro_ai
 #: model:ir.model.fields,help:miro_ai.field_miro_ai_settings__drive_credentials_file
@@ -251,6 +258,11 @@ msgstr "Nom affiché"
 #: model:ir.model.fields,field_description:miro_ai.field_miro_ai_document_chunk__embedding_model
 msgid "Embedding Model"
 msgstr "Modèle d'embedding"
+
+#. module: miro_ai
+#: model_terms:ir.ui.view,arch_db:miro_ai.view_miro_ai_settings_form
+msgid "Enter a new key to replace the saved one"
+msgstr "Saisir une nouvelle clé pour remplacer celle enregistrée"
 
 #. module: miro_ai
 #: model:ir.model.fields.selection,name:miro_ai.selection__miro_ai_log__state__error
@@ -563,6 +575,11 @@ msgid "Metadata"
 msgstr "Métadonnées"
 
 #. module: miro_ai
+#: model:ir.model,name:miro_ai.model_ir_model
+msgid "Models"
+msgstr "Modèles"
+
+#. module: miro_ai
 #: model:ir.model.fields,help:miro_ai.field_miro_ai_settings__llm_model
 msgid ""
 "Name of the model on the endpoint above or on the inference server. Empty: "
@@ -653,6 +670,11 @@ msgstr "Lisibles par tous les utilisateurs de l'assistant"
 #: model:ir.model.fields,field_description:miro_ai.field_miro_ai_settings__reasoning_trace_enabled
 msgid "Reasoning trace"
 msgstr "Trace du raisonnement"
+
+#. module: miro_ai
+#: model_terms:ir.ui.view,arch_db:miro_ai.view_miro_ai_settings_form
+msgid "Remove the key"
+msgstr "Supprimer la clé"
 
 #. module: miro_ai
 #. odoo-javascript

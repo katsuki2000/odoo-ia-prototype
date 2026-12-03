@@ -1,6 +1,5 @@
 """System prompts and template construction for the ERP ORM agent."""
 
-from datetime import datetime, timezone
 from typing import List, Optional
 
 from langchain_core.messages import BaseMessage, HumanMessage, SystemMessage
@@ -8,6 +7,7 @@ from langchain_core.messages import BaseMessage, HumanMessage, SystemMessage
 from ...config.settings import CHAT_HISTORY_MAX_MESSAGES
 from ...core.markdown_format import MARKDOWN_FORMAT_RULES
 from ...core.messages import OUT_OF_SCOPE_ANSWER, answer_language_rule, translated
+from ...core.user_time import user_timezone, user_today
 from ...document_rag.attachments.message import ATTACHMENT_RULES, question_content
 
 
@@ -39,7 +39,8 @@ ORM_AGENT_SYSTEM_PROMPT = (
     "Each detail of the question (document type, customer or vendor, status, period) "
     "is a filter or a grouping: omit none of them. "
     "Compute relative periods (last month, this year) from the date of the day provided, "
-    "never from an assumed date. An amount, a total or an average is read on a numeric field with "
+    "never from an assumed date. Datetimes read from Odoo are given in the time zone of the user with their "
+    "offset; write the datetimes of a domain in UTC, without offset. An amount, a total or an average is read on a numeric field with "
     "read_group or search_read, not with search_count. "
     "A monetary total never mixes two currencies: read_group groups by the currency field "
     "(`currency_field` in fields_get) when it is stored; otherwise read the lines with search_read "
@@ -79,6 +80,8 @@ ORM_AGENT_SYSTEM_PROMPT = (
     "never with an empty string. "
     "A zero result obtained with a filter you assumed (for example an empty field or a guessed value) "
     "is suspicious: check the filter against the list of fields before concluding that there is nothing. "
+    "A record that only names or dates what is asked (a header, a thread, a folder) does not answer a question "
+    "about its content: read the records of its one-to-many field and report what they contain. "
     "Use the tool results as the only source of facts about this instance; never invent values. "
     "Add no currency or unit absent from the observations: without a currency read in the data, "
     "give the number alone. "
@@ -100,7 +103,12 @@ ORM_AGENT_SYSTEM_PROMPT = (
 
 
 def _out_of_scope_rule() -> str:
-    return f'If the question is outside the scope of Odoo or the ERP, answer with exactly this sentence: "{translated(OUT_OF_SCOPE_ANSWER)}"'
+    return (
+        "Every question about this instance is in scope, including its installed modules and their configuration: "
+        "you are one of these modules, named MIRO AI. Search the instance before judging a name you do not know. "
+        "Only if nothing stored in an Odoo instance could answer the question, answer with exactly this sentence: "
+        f'"{translated(OUT_OF_SCOPE_ANSWER)}"'
+    )
 
 
 def build_orm_synthesis_prompt(question: str, tool_observations: List[str]) -> str:
@@ -177,11 +185,11 @@ def build_orm_agent_messages(
         "only the records written by the user."
     ))] if requester else []
     files_message = [SystemMessage(content=ATTACHMENT_RULES)] if attachments else []
-    today = datetime.now(timezone.utc).date().isoformat()
+    today = user_today().isoformat()
     return [
         SystemMessage(content=system_prompt or ORM_AGENT_SYSTEM_PROMPT),
         SystemMessage(content=_out_of_scope_rule() + " " + answer_language_rule()),
-        SystemMessage(content=f"Date of the day (UTC): {today}."),
+        SystemMessage(content=f"Date of the day ({user_timezone() or 'UTC'}): {today}."),
         *plan_message,
         *company_message,
         *requester_message,

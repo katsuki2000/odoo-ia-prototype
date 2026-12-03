@@ -80,7 +80,7 @@ class LLMResponse(BaseModel):
     """Internal model for the LLM output before formatting."""
     model_config = ConfigDict(strict=True)
 
-    answer: str = Field(..., description="The main text of the assistant's answer in French")
+    answer: str = Field(..., description="The main text of the assistant's answer, in the language of the user")
     confidence: float = Field(..., ge=0.0, le=1.0, description="Confidence score of the answer from 0.0 to 1.0")
     used_sources: list[str] = Field(
         default_factory=list,
@@ -99,9 +99,10 @@ class AssistantResponse(BaseModel):
     """Structured response from the MIRO Assistant."""
     model_config = ConfigDict(strict=True)
 
-    answer: str = Field(..., description="The main text of the assistant's answer in French")
+    answer: str = Field(..., description="The main text of the assistant's answer, in the language of the user")
     sources: list[SourceReference] = Field(default_factory=list, description="List of sources cited in the answer")
     confidence: float = Field(..., ge=0.0, le=1.0, description="Confidence score of the answer from 0.0 to 1.0")
+    failed: bool = Field(default=False, description="True when no answer could be produced: the model was unreachable or failed")
     ocr_warning: bool = Field(default=False, description="True if a source used for the answer comes from a low-quality OCR scan")
     route: str | None = Field(
         default=None,

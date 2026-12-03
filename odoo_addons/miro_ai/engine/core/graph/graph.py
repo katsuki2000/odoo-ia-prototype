@@ -18,6 +18,7 @@ from .verify_node import verify_answer
 from ..evidence import collect_and_clear_evidence, filter_disclosed_evidence, start_evidence_collection
 from ...erp_data.connector.odoo_context import request_identity
 from ..messages import bound_language
+from ..user_time import bound_timezone
 
 logger = logging.getLogger(__name__)
 SOURCE_MODES = frozenset(route.value for route in QueryRoute)
@@ -59,6 +60,7 @@ def query_graph(
     company_ids: list[int] | None = None,
     db: str | None = None,
     attachment_chunks: list[dict] | None = None,
+    timezone: str | None = None,
 ) -> AssistantResponse:
     if source_mode not in SOURCE_MODES:
         raise ValueError(f'source_mode must be one of {sorted(SOURCE_MODES)}, got {source_mode!r}.')
@@ -68,7 +70,7 @@ def query_graph(
         'timing': {}, 'retrieved_chunks': [], 'attachment_chunks': attachment_chunks or [], 'response': None,
         'source_mode': source_mode, 'language': language,
     }
-    with request_identity(uid, company_id, company_ids, db), bound_language(language):
+    with request_identity(uid, company_id, company_ids, db), bound_language(language), bound_timezone(timezone):
         start_evidence_collection()
         try:
             logger.info("Invoking graph for question: '%s'", question[:QUESTION_PREVIEW_CHARS])

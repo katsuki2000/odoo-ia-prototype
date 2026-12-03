@@ -12,7 +12,7 @@ It has two modes, and the user picks one in the interface:
 
 Questions about current values (status, number, list or aggregation) use the read-only ORM tools. Creating, changing and deleting records is out of scope.
 
-Business data is read under the authenticated identity of the requester. Identity and permissions never come from the LLM.
+Business data is read under the authenticated identity of the requester. Identity and permissions never come from the LLM. The agent finds the model of a concept from its name or label, or from the label of one of its fields (the Drive folder IDs are a field of the MIRO AI settings): `ir.model.miro_ai_search_fields` returns only the fields `fields_get` would show the user, on the models they may read. The system parameters (`ir.config_parameter`, Odoo's store of technical secrets such as the session signing key and the API key) are never read by the agent, even for an administrator.
 
 ### 2.2 Internal documents
 
@@ -23,6 +23,7 @@ The documentary mode searches the documents synchronized from the approved Googl
 The code, the prompts and the fixed texts are written in English; Odoo translates them (`i18n/*.po`). Every answer is written in the language of the requester's Odoo account, whatever the language of the question or of the documents:
 - the prompts tell the model the locale of the user (for example `fr_FR`), never a language guessed from the question;
 - Odoo data is read with that language in the context, so names, labels and selection values come back as the user sees them in Odoo;
+- dates follow the time zone of the user's account: the datetimes read from Odoo (stored in UTC) are given with their offset, the date of the day is the user's, and date groupings use that time zone;
 - the fixed answers of the engine (no source, no data, model unreachable, out of scope...), the sources line and the verification notice are translated by Odoo: `engine/core/messages.py` marks them with `_lt`, so the translation export of Odoo collects them with the rest of the module.
 
 To add a language, translate `i18n/miro_ai.pot` into `i18n/<language>.po`. Prompts tuned on `gemma4:26b` were written in French before this rule: replay the benchmarks after a prompt change.
@@ -41,7 +42,7 @@ To add a language, translate `i18n/miro_ai.pot` into `i18n/<language>.po`. Promp
 
 Inference uses OpenAI-compatible endpoints, by default private ones (Ollama or vLLM on the AWS instance or reachable from it). There is no automatic fallback to a cloud provider.
 
-An administrator can point the answers at any OpenAI-compatible endpoint (vLLM, a hosted provider) in *MIRO AI > Settings*: *Answer model endpoint* (base URL with its path, for example `https://api.example.com/v1`) and *Answer model*. Its API key is the masked *Answer model API key* field (stored in the database, so it is in the backups: use a key limited to this usage), else the `LLM_API_KEY` variable of the Odoo server. Embeddings always stay on the *Inference server* (after a change of embedding model, the next synchronization re-indexes the documents). With a hosted provider, the questions and the data read by the assistant leave the instance. The prompts and the tool calling are tuned on `gemma4:26b`: another model must be checked with the benchmarks before use.
+An administrator can point the answers at any OpenAI-compatible endpoint (vLLM, a hosted provider) in *MIRO AI > Settings*: *Answer model endpoint* (base URL with its path, for example `https://api.example.com/v1`) and *Answer model*. Its API key is entered in the *Answer model API key* field, which is write-only: a new key replaces the saved one, *API key saved* tells whether one exists and *Remove the key* deletes it; the key is never shown again, not even to the assistant. It is stored in the system parameters (`miro_ai.llm_api_key`), so it is in the backups: use a key limited to this usage. Without a saved key, the `LLM_API_KEY` variable of the Odoo server is used. Embeddings always stay on the *Inference server* (after a change of embedding model, the next synchronization re-indexes the documents). With a hosted provider, the questions and the data read by the assistant leave the instance. The prompts and the tool calling are tuned on `gemma4:26b`: another model must be checked with the benchmarks before use.
 
 
 ## Complete Setup Guide (New Machine)
@@ -207,7 +208,7 @@ Odoo is available at **http://localhost:8069**. Besides PostgreSQL and the infer
 1. Open **http://localhost:8069** in your browser.
 2. Click the **MIRO AI** button (purple badge) in the top-right navbar (Systray).
 3. The AI assistant drawer opens; choose the source: the Odoo data or the documents. Questions run in the company active in the web client.
-4. Ask your questions in natural language.
+4. Ask your questions in natural language. One question is answered at a time; while it is, you can open another conversation or start a new one: the answer is stored with its own conversation, and the waiting indicator shows again when you come back to it.
 5. In both modes, the paperclip attaches a PDF, DOCX, TXT or MD file (or a PNG, JPG or WEBP image; 5 MB at most, 3 per conversation, first 12 000 characters read; the first 5 pages of a scanned PDF are read by OCR and images are sent as they are to the vision model) to the current conversation only: it leaves with the next message (shown above it) and stays available for the follow-up questions; it is not indexed, only its user can read it, and it is deleted with the conversation after the *Log retention*. The user's files are shown to the model apart from the knowledge base and the Odoo data, and are never presented as company rules.
 
 ---
@@ -229,6 +230,24 @@ pytest tests -m "not integration"
 ```bash
 cd ~/odoo-17.0
 python odoo-bin -c odoo.conf -d miro_ai_test -i miro_ai --test-enable --test-tags /miro_ai --stop-after-init --http-port 8099 --logfile=
+```
+
+The ERP benchmark (`scripts/run_erp_benchmark.py --model ...`) reads Odoo in process: it runs with the Python of the Odoo environment (plus `python-dotenv`), from the Odoo folder so that the relative paths of `odoo.conf` resolve. `--validate`, `--oracle-only` and `--report` do not need it.
+
+```bash
+cd ~/odoo-17.0
+export ODOO_RC="$PWD/odoo.conf" PYTHONPATH="$PWD"
+python ~/odoo-ia-prototype/scripts/run_erp_benchmark.py --bank <bank.jsonl> --login <login> --model <model> --output <results.jsonl>
+```
+
+### Load test
+
+`scripts/load_test_miro_ai.py` is a [Locust](https://locust.io) scenario: sign in, ask, poll until the answer. The `ANSWER` lines of the report are the end-to-end times and the failures (full queue, expired or failed question). Run it against a pre-production copy, from an environment of its own, with one test account per virtual user. Only an answer with `status: success` counts as answered: `/miro_ai/ask_result` returns `status: error` for a refused, expired or failed question, including when the language model is unreachable. Replace the sample questions with those of your users (`LOAD_TEST_QUESTIONS`).
+
+```bash
+pip install locust
+export ODOO_DB=<database> LOAD_TEST_ACCOUNTS=<accounts.csv>
+locust -f scripts/load_test_miro_ai.py --host <odoo url> --headless -u 3 -r 1 -t 15m --csv captures/load_3_users
 ```
 
 ---

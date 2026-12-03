@@ -41,6 +41,10 @@ def _checked_verify_link(link):
     return {'model': model, 'label': env['ir.model']._get(model).name, 'domain': link['domain']}
 
 
+def _error(message):
+    return {'status': 'error', 'answer': message, 'sources': []}
+
+
 def _answer_payload(log):
     metadata = log.metadata or {}
     return {
@@ -59,32 +63,31 @@ class MiroAiController(http.Controller):
     def ask(self, question=None, session_id=None, source_mode=None, company_id=None, **kwargs):
         """Start the question in the background and return its request id; /miro_ai/ask_result returns the answer."""
         if not question or not question.strip():
-            return {'answer': _("Please ask a question."), 'sources': []}
+            return _error(_("Please ask a question."))
         if source_mode not in SOURCE_MODES:
-            return {'answer': _("Please choose a source."), 'sources': []}
+            return _error(_("Please choose a source."))
         env = request.env
         logs = env['miro.ai.log']
         session_id = session_id or f"odoo_session_{env.uid}_{int(time.time())}"
         if logs._queue_is_full(ASK_JOB_MAX_PENDING):
-            return {'answer': _("The assistant is busy answering other questions. Please try again in a moment."),
-                    'sources': []}
+            return _error(_("The assistant is busy answering other questions. Please try again in a moment."))
         language = env.context.get('lang') or env.user.lang
         log_id = logs._start(question.strip(), session_id, requester_company(env, company_id), source_mode, language)
         return {'job_id': log_id, 'session_id': session_id}
 
     @http.route('/miro_ai/ask_result', type='json', auth='user', methods=['POST'])
     def ask_result(self, job_id=None, **kwargs):
-        """Return {'status': 'pending'} while the question is being answered, then the answer."""
+        """Return {'status': 'pending'} while the question is being answered, then the answer with status success or error."""
         logs = request.env['miro.ai.log']
         log = logs.search([('id', '=', job_id)]) if type(job_id) is int else logs
         if not log:
-            return {'answer': _("This answer is no longer available. Please ask the question again."), 'sources': []}
+            return _error(_("This answer is no longer available. Please ask the question again."))
         timeout = request.env['miro.ai.settings'].sudo().get_active_settings().request_timeout
         if not log._expire_if_too_slow(timeout):
             return {'status': 'pending'}
         if log.state == 'success':
-            return _answer_payload(log)
-        return {'answer': log.answer, 'sources': []}
+            return {'status': 'success', **_answer_payload(log)}
+        return _error(log.answer)
 
     @http.route('/miro_ai/attach', type='json', auth='user', methods=['POST'])
     def attach(self, session_id=None, filename=None, content_base64=None, **kwargs):

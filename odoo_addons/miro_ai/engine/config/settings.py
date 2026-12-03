@@ -80,6 +80,8 @@ ODOO_SOURCE_PATH = os.getenv('ODOO_SOURCE_PATH') or (str(Path(_odoo_package.orig
 ODOO_URL = os.getenv('ODOO_URL') or 'http://localhost:8069'
 ODOO_DB = os.getenv('ODOO_DB', '')
 ODOO_ALLOWED_MODELS = frozenset()
+# Odoo's store of technical secrets (session signing key, API keys) never reaches the language model.
+ODOO_DENIED_MODELS = frozenset({'ir.config_parameter'})
 
 # ---------------------------------------------------------------------------
 # ORM agent

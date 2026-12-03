@@ -31,7 +31,7 @@ UNKNOWN_FIELDS_HINT = (
     "field_names) before concluding that a field does not exist."
 )
 NO_MODEL_HINT = (
-    "\nNo model matches this keyword. Technical model names are in English and labels follow the "
+    "\nNo model or field matches this keyword. Technical model names are in English and labels follow the "
     "interface language of the instance: try the English equivalent and a shorter root word of the term. "
     "The concept may also be a field of the model the question names: read that model's fields. "
     "If none of these finds it, the concept is not available to the requester: say so."
@@ -42,8 +42,19 @@ FULL_LIST_HINT = (
 )
 
 
+class _JsonConstants(ast.NodeTransformer):
+    def visit_Name(self, node: ast.Name) -> ast.AST:
+        constants = {"true": True, "false": False, "null": None}
+        return ast.Constant(constants[node.id]) if node.id in constants else node
+
+
+def _literal(text: str) -> Any:
+    """A Python literal that may spell its constants the JSON way ('false' inside single quotes)."""
+    return ast.literal_eval(_JsonConstants().visit(ast.parse(text, mode="eval")))
+
+
 def _parse_sequence(text: str) -> Optional[list]:
-    for load in (ast.literal_eval, json.loads):
+    for load in (_literal, json.loads):
         try:
             parsed = load(text)
         except (ValueError, SyntaxError):
@@ -73,7 +84,7 @@ DomainToken = str | tuple[str, str, Any]
 def _is_domain_leaf(value: Any) -> bool:
     return isinstance(value, (list, tuple)) and len(value) == 3 and all(
         isinstance(value[index], str) for index in (0, 1)
-    )
+    ) and not value[0].lstrip().startswith(("[", "("))
 
 
 def _group_flat_leaves(items: list) -> list:
@@ -252,7 +263,7 @@ def search_read(
     limit: int = 0,
     order: str = "",
 ) -> str:
-    """Search then read: return records matching domain with the requested fields only."""
+    """Search then read: return records matching domain with the requested fields only (display_name if none)."""
     return _invoke(
         lambda: _search_read(
             model,
@@ -315,8 +326,10 @@ def name_search(
 @tool
 def list_models(query: str) -> str:
     """Find the technical name of an Odoo model from one keyword of its name or label (for example
-    'property'). Use it only when the model name is unknown or was refused, not for a standard model you know.
-    Lists only the models the requester may read, with their labels; prefer a business model to a report model."""
+    'property'), or of the label of one of its fields (for example 'Drive' finds the model holding a field
+    'Google Drive folder IDs'). Use it only when the model name is unknown or was refused, not for a standard
+    model you know. Lists only the models and fields the requester may read, with their labels: "models" as
+    [model, label], "fields" as [model, model label, field, field label]; prefer a business model to a report model."""
     return _invoke(lambda: _list_models(query))
 
 

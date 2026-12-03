@@ -29,6 +29,7 @@ class TestController(HttpCase):
         payload = self.make_jsonrpc_request('/miro_ai/ask_result', {'job_id': started['job_id']})
 
         self.assertEqual(payload['answer'], "Il y a 4 partenaires.")
+        self.assertEqual(payload['status'], 'success')
         self.assertEqual(payload['session_id'], "s1")
         self.assertEqual(payload['verify_link']['model'], 'res.partner')
         self.assertEqual(payload['verify_link']['domain'], [['is_company', '=', True]])
@@ -53,5 +54,5 @@ class TestController(HttpCase):
 
         result = self.make_jsonrpc_request('/miro_ai/ask', {'question': "q", 'source_mode': "other"})
 
-        self.assertEqual(result, {'answer': "Please choose a source.", 'sources': []})
+        self.assertEqual(result, {'status': 'error', 'answer': "Please choose a source.", 'sources': []})
         self.assertFalse(self.env['miro.ai.log'].sudo().search([('question', '=', "q")]))

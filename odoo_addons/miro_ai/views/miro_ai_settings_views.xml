@@ -16,12 +16,18 @@
                         <field name="inference_host" placeholder="http://inference-server:11434"/>
                         <field name="llm_base_url" placeholder="https://api.example.com/v1"/>
                         <field name="llm_model"/>
-                        <field name="llm_api_key" password="True"/>
+                        <field name="llm_api_key" password="True" placeholder="Enter a new key to replace the saved one"/>
+                        <label for="llm_api_key_set"/>
+                        <div>
+                            <field name="llm_api_key_set" class="oe_inline"/>
+                            <button name="action_clear_llm_api_key" type="object" string="Remove the key" class="btn-link"
+                                    invisible="not llm_api_key_set"/>
+                        </div>
                         <field name="request_timeout"/>
                     </group>
                     <group string="Google Drive documents">
                         <field name="drive_folder_ids"/>
-                        <field name="drive_credentials_file" placeholder="/etc/miro_ai/drive-reader.json"/>
+                        <field name="drive_credentials_file"/>
                         <field name="drive_approved_for_rag"/>
                     </group>
                     <group string="Data retention">

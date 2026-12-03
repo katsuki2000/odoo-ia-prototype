@@ -3,6 +3,7 @@ from odoo import _, models, fields, api
 from odoo.exceptions import UserError
 
 DEFAULT_LOG_RETENTION_DAYS = 7
+LLM_API_KEY_PARAMETER = 'miro_ai.llm_api_key'
 
 
 class MiroAiSettings(models.Model):
@@ -43,9 +44,13 @@ class MiroAiSettings(models.Model):
     )
     llm_api_key = fields.Char(
         string='Answer model API key',
-        help='API key sent to the answer model endpoint. It is stored in the database, so it is in the backups: '
-             'use a key limited to this usage. Empty: the LLM_API_KEY variable of the Odoo server.'
+        compute='_compute_llm_api_key',
+        inverse='_inverse_llm_api_key',
+        help='API key sent to the answer model endpoint. Write-only: a key entered here replaces the current one and '
+             'is never shown again, not even to the assistant. It is stored in the system parameters of the database, '
+             'so it is in the backups: use a key limited to this usage. None: the LLM_API_KEY variable of the server.'
     )
+    llm_api_key_set = fields.Boolean(string='API key saved', compute='_compute_llm_api_key')
     llm_model = fields.Char(
         string='Answer model',
         help='Name of the model on the endpoint above or on the inference server. Empty: the default model of the addon.'
@@ -83,6 +88,23 @@ class MiroAiSettings(models.Model):
         ('llm_base_url_format', "CHECK(llm_base_url IS NULL OR llm_base_url ~ '^https?://[^\\s]+$')",
          'The answer model endpoint must be a URL starting with http:// or https://.'),
     ]
+
+    def _llm_api_key(self):
+        return self.env['ir.config_parameter'].sudo().get_param(LLM_API_KEY_PARAMETER, '')
+
+    def _compute_llm_api_key(self):
+        saved = bool(self._llm_api_key())
+        for settings in self:
+            settings.llm_api_key = False
+            settings.llm_api_key_set = saved
+
+    def _inverse_llm_api_key(self):
+        for settings in self:
+            if settings.llm_api_key:
+                self.env['ir.config_parameter'].sudo().set_param(LLM_API_KEY_PARAMETER, settings.llm_api_key)
+
+    def action_clear_llm_api_key(self):
+        self.env['ir.config_parameter'].sudo().set_param(LLM_API_KEY_PARAMETER, False)
 
     @api.model_create_multi
     def create(self, vals_list):
