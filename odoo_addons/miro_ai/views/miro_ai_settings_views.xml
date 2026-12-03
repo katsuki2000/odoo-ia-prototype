@@ -16,6 +16,7 @@
                         <field name="inference_host" placeholder="http://inference-server:11434"/>
                         <field name="llm_base_url" placeholder="https://api.example.com/v1"/>
                         <field name="llm_model"/>
+                        <field name="send_reasoning_effort"/>
                         <field name="llm_api_key" password="True" placeholder="Enter a new key to replace the saved one"/>
                         <label for="llm_api_key_set"/>
                         <div>

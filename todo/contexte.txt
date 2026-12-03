@@ -6847,3 +6847,100 @@ Date : 03/12/2026, branche `feat/odoo-native` (commit `16a3de28` pour le travail
 **Autres points des propositions (non faits, a mesurer)** : regle « hors perimetre » de la branche ERP (2137) ; notation C-018 et V-007 (reponses exactes comptees 0) et N-* (reponse juste sans lecture comptee 0) ; run de reference a conserver ; banc par `odoo-bin shell` (2138) ; 6,9 appels au modele par question (planificateur compris).
 **A la charge de pmm** : rejouer le banc complet deux fois, raisonnement par defaut puis `--reasoning-effort none`, avec de nouveaux fichiers de sortie ; seuil de decision de la 2142 (-2 points au plus).
 Commit : `fix(miro_ai): keep malformed domain conditions whole with a readable refusal, drop the pre-read ambiguity of the query plan`.
+
+
+## Section 2146 : Raisonnement ecrit dans le texte de la reponse (API Gemini, Gemma 4) retire (journal, 03/12/2026)
+
+Date : 03/12/2026, branche `feat/odoo-native`. Dernier numero lu avant ecriture : 2145. Sauvegarde : `.scratch/contexte.avant_2146.txt` ; code : `git diff`. **Mandat (pmm)** : modele de reponse `gemma-4-26b-a4b-it` sur l'API Gemini (point d'acces `https://generativelanguage.googleapis.com/v1beta/openai/`), cle d'API Google gratuite, donnees de test.
+**Constat (capture du panneau)** : la question « qui est Marc Demo ? » recoit une reponse correcte mais precedee d'un bloc `<thought>...</thought>`. Ollama separe le raisonnement dans un champ a part ; l'API Google le laisse dans `content`. Aucun traitement de ces balises dans le code.
+**Fait** : `engine/core/llm.py` : `invoke_llm` (point d'appel unique) retire les blocs `<thought>` et `<think>`, y compris un bloc non ferme (coupe par `max_tokens`) ; un resultat sans `content` texte (sortie structuree) ou une reponse sans balise est rendu tel quel. 5 tests ajoutes dans `tests/core/test_local_llm_provider.py`.
+**Verification (executions reelles)** : `pytest tests -m "not integration and not embedding_server"` : 753 passed, 3 subtests ; `pyflakes` sans sortie.
+**Non verifie** : la reponse au panneau apres correction ; `with_structured_output(json_schema)` (RAG) : une balise avant le JSON fait echouer l'analyse dans le client avant `invoke_llm`, et le code retombe alors sur la voie texte brut (`generate_node`, ligne 76) qui, elle, est nettoyee ; un modele qui ecrit son raisonnement avec une autre balise ; les valeurs de `reasoning_effort` acceptees par Gemma 4 sur ce endpoint (le test curl n'a pas ete rapporte).
+**A la charge de pmm** : redemarrer Odoo, reposer la question, verifier que le bloc a disparu.
+
+
+## Section 2147 : Lien « Verifier dans Odoo » : toutes les lectures par identifiants du meme modele (journal, 03/12/2026)
+
+Date : 03/12/2026, branche `feat/odoo-native`. Dernier numero lu avant ecriture : 2146. Sauvegarde : `.scratch/contexte.avant_2147.txt` ; code : `git diff`. **Mandat (pmm)** : la reponse a « qui est Marc Demo ? » est exacte (contacts 7 et 42 verifies dans `odoo-dev`), mais le lien de verification ne les montre pas.
+**Constat (verifie)** : `miro_ai_log` 18 : `verify_link` = `res.partner`, `[["id", "in", [7]]]`. Trace de la question : `name_search` (2 resultats), `read` ids `[42]`, puis `read` ids `[7]`. `verify_link` ne reprenait que la derniere lecture : le contact 42, cite dans la reponse, manquait.
+**Fait** : `engine/erp_data/tools/verify_link.py` : apres une lecture par identifiants, le lien reprend les identifiants de toutes les lectures par identifiants du meme modele (sans doublon, dans l'ordre) ; les lectures par domaine restent liees seules. `_last_data_read` remplace par `_data_reads`. 1 test ajoute.
+**Verification (executions reelles)** : `pytest tests -m "not integration and not embedding_server"` : 754 passed, 3 subtests ; `pyflakes` sans sortie.
+**Non verifie** : le lien au navigateur ; une lecture par domaine suivie de lectures par identifiants du meme modele (le lien reste celui de la derniere lecture, ici par identifiants). Les liens deja enregistres dans l'historique ne changent pas.
+**A la charge de pmm** : redemarrer Odoo, reposer « qui est Marc Demo ? », ouvrir le lien : les deux contacts doivent apparaitre.
+
+
+## Section 2148 : Reglage « Envoyer le niveau de raisonnement » pour les points d'acces qui refusent `reasoning_effort` (journal, 03/12/2026)
+
+Date : 03/12/2026, branche `feat/odoo-native`. Dernier numero lu avant ecriture : 2147. Sauvegarde : `.scratch/contexte.avant_2148.txt` ; code : `git diff`. **Mandat (pmm)** : « le modele est injoignable » au panneau avec `gemma-4-26b-a4b-it` sur `https://generativelanguage.googleapis.com/v1beta/openai/`.
+**Constat (`odoo.log`, verifie)** : deux erreurs de Google. (1) 400 `Thinking budget is not supported for this model` : les appels en `reasoning_effort="none"` (reformulation de la question, planificateur ; aussi le RAG, `RAG_REASONING_EFFORT`) sont refuses ; l'agent, sans niveau, passe. (2) 503 `This model is currently experiencing high demand` (`UNAVAILABLE`) sur l'appel de l'agent : surcharge cote Google, transitoire, `LLM_MAX_RETRIES = 1`. Le message « modele injoignable » vient de la 503 (statut `error`, 2144) ; la 400 degrade le plan et la reformulation sans arreter la question.
+**Fait** : champ `miro.ai.settings.send_reasoning_effort` (booleen, vrai par defaut, dans la vue sous « Answer model ») ; `RuntimeConfig.send_reasoning_effort` ; `runtime.reasoning_effort(value)` ; `get_chat_llm` n'envoie le niveau que si le reglage le permet (point unique : planificateur, reformulation, RAG et agent). Traductions (1 terme, 1 aide), README. Pas de migration : la colonne prend la valeur par defaut a la mise a jour du module.
+**Verification (executions reelles)** : `pytest tests -m "not integration and not embedding_server"` : 756 passed, 3 subtests (2 tests ajoutes, 1 adapte) ; `pyflakes` sans sortie ; XML de la vue valide.
+**Non verifie** : tests Odoo (champ, `-u`) ; le formulaire au navigateur ; le comportement de Gemma 4 sans `none` (plus lent ? raisonnement dans le texte, retire par `invoke_llm`, 2146) ; la frequence des 503 sur le palier gratuit.
+**A la charge de pmm** : `-u miro_ai` sur `odoo-dev`, decocher « Envoyer le niveau de raisonnement », reposer la question ; si la 503 persiste, reessayer plus tard ou changer de modele (Flash).
+
+
+## Section 2149 : Signatures de pensee de Gemini 3 rendues au point d'acces (journal, 03/12/2026)
+
+Date : 03/12/2026, branche `feat/odoo-native`. Dernier numero lu avant ecriture : 2148. Sauvegarde : `.scratch/contexte.avant_2149.txt` ; code : `git diff`. **Mandat (pmm)** : « corrige-la » (echange du panneau « contacter Acme Corporation » : « modele momentanement injoignable »).
+**Constat (`odoo.log`, base `odoo-dev`, point d'acces `generativelanguage.googleapis.com/v1beta/openai/`, modele `gemini-3.1-flash-lite-preview`)** : la question de 11:10 a echoue sur un 503 de Google (« high demand », temporaire, hors addon) ; 429 « exceeded your current quota » a 10:45 et 10:46 ; 400 « Function call is missing a thought_signature in functionCall parts » a 11:00 et 11:01 (trois fois : `name_search` reussi, puis l'appel suivant refuse). Tunnel Ollama ferme (rien n'ecoute sur 11434) : embeddings et mode documents indisponibles. Documentation Google lue (agent) : Gemini 3 joint une signature aux appels de fonction, a rendre « exactement comme recue », a chaque etape du tour ; la raison ne peut pas etre desactivee pour Gemini 3 ; le chemin exact du champ dans la couche compatible OpenAI n'est pas documente sur les pages lues. Cause dans le code : `langchain-openai` 1.3.5 ne garde d'un appel d'outil que `id`, `type`, `function` (lecture : `_convert_dict_to_message` ; envoi : `_lc_tool_call_to_openai_tool_call`) : tout champ ajoute par le fournisseur est perdu.
+**Fait** : `engine/core/llm.py` : `get_chat_llm` construit `ChatOpenAICompatible` (sous-classe de `ChatOpenAI`, definie a la demande) : `_create_chat_result` range les cles non standard de chaque appel d'outil de la reponse (tout nom, donc sans dependre du chemin non documente) dans `additional_kwargs['tool_call_extras']` par identifiant d'appel ; `_get_request_payload` les remet sur les appels de meme identifiant des messages envoyes. Reponse standard inchangee. Tests : signature conservee puis renvoyee sur le bon appel, cle interne absente de la requete, reponse sans extra inchangee. README (fournisseurs).
+**Verification (executions reelles)** : pytest 758 passed, 3 subtests ; `pyflakes` sans sortie.
+**Non verifie** : un appel reel a Gemini (aucune requete faite avec la cle de pmm ; quota epuise et modele surcharge au moment de l'erreur) ; la forme reelle du champ chez Google ; tests Odoo (code du moteur seulement). Les deux methodes surchargees sont internes a `langchain-openai`, dont la version n'est pas fixee dans `requirements.txt` : une mise a jour peut les changer (les tests le detecteraient).
+**A la charge de pmm** : redemarrer Odoo (nouveau code Python), reposer « comment je peux contacter Acme Corporation ? » quand le quota le permet ; rouvrir le tunnel Ollama pour les embeddings ; fixer la version de `langchain-openai` si le correctif est garde.
+
+
+## Section 2150 : Ollama installe sur le poste de travail : embeddings locaux disponibles, `qwen3:4b` inadapte (journal, 03/12/2026)
+
+Date : 03/12/2026, branche `feat/odoo-native`. Dernier numero lu avant ecriture : 2149. Sauvegarde : `.scratch/contexte.avant_2150.txt` ; aucun code modifie. **Mandat (pmm)** : installation d'Ollama et essai d'appel d'outil avec `qwen3:4b`.
+**Constat (verifie)** : Ollama 0.40.19 en mode CPU ; i5-3470 (4 coeurs), 7,6 Gio de RAM, environ 1 Gio disponible et 2,6 Gio de swap utilises avec `qwen3:4b` charge (contexte 4096). `bge-m3:latest` repond sur `/v1/embeddings` (1024 dimensions). Essai de pmm : `qwen3:4b` avec `reasoning_effort="none"` : 88 s, raisonnement ecrit dans `content` ; sortie coupee a 500 caracteres : appel d'outil non verifie.
+**Cause (source externe, a confirmer par essai)** : l'alias `qwen3:4b` designe la variante Thinking-2507, dont le raisonnement ne se desactive pas ; la variante sans raisonnement est `qwen3:4b-instruct`.
+**A la charge de pmm** : telecharger `qwen3:4b-instruct`, rejouer l'appel sans couper la sortie ; saisir `http://localhost:11434` comme serveur d'inference sur la base de travail pour les embeddings (leve le blocage du tunnel de la 2149).
+
+
+## Section 2151 : `qwen3:4b-instruct` en local : appel d'outil correct (journal, 03/12/2026)
+
+Date : 03/12/2026, branche `feat/odoo-native`. Dernier numero lu avant ecriture : 2150. Sauvegarde : `.scratch/contexte.avant_2151.txt` ; aucun code modifie. **Mandat (pmm)** : sortie de l'essai demande en 2150.
+**Resultat (execute par pmm, CPU)** : `qwen3:4b-instruct`, `reasoning_effort="none"` : `content` vide, appel `get_time` avec `{"city":"Paris"}`, 153 jetons en entree, 20 en sortie, 31,5 s (chargement du modele probablement compris, non isole). Cause de la 2150 confirmee : la variante instruct n'ecrit pas de raisonnement.
+**Conclusion** : utilisable pour verifier la chaine ; trop lent pour l'agent ERP (6,9 appels par question au banc de la 2140). Essai de `gemma4:26b` sur Kaggle (tunnel) lance en parallele par pmm : non rapporte.
+
+
+## Section 2152 : Vitesse de `qwen3:4b-instruct` sur CPU : generation locale ecartee (journal, 03/12/2026)
+
+Date : 03/12/2026, branche `feat/odoo-native`. Dernier numero lu avant ecriture : 2151. Sauvegarde : `.scratch/contexte.avant_2152.txt` ; aucun code modifie. **Mandat (pmm)** : mesure sur un prompt long (`ollama run --verbose`).
+**Configuration (rapportee par pmm)** : `OLLAMA_CONTEXT_LENGTH=8192`, `OLLAMA_NUM_PARALLEL=1` deja presents avant la mesure.
+**Resultat (execute par pmm)** : 2970 jetons en entree en 223,7 s (13,28 jetons/s) ; 54 jetons en sortie en 32,7 s (1,65 jeton/s) ; chargement 12,9 s ; total 270 s.
+**Conclusion (calcul)** : sous `LLM_REQUEST_TIMEOUT_SECONDS = 90`, environ 1 200 jetons d'entree au plus sans cache de prompt : un appel de cette taille echoue. Avec 6,9 appels par question (banc de la 2140), relever le delai ne rendrait pas l'agent utilisable. Delai non modifie. Poste local : embeddings `bge-m3` seulement.
+**Non verifie** : taille reelle des prompts de l'agent et effet du cache de prompt ; aucune question posee au panneau avec ce modele.
+
+
+## Section 2153 : Notebook Kaggle `dudellm.ipynb` nettoye : un seul flux, constantes uniques, sorties perimees retirees (journal, 03/12/2026)
+
+Date : 03/12/2026, branche `feat/odoo-native`. Dernier numero lu avant ecriture : 2152. Sauvegarde : `.scratch/contexte.avant_2153.txt` ; le notebook n'est pas dans le depot (fichier fourni par pmm), version corrigee livree hors depot. **Mandat (pmm)** : « corrige `dudellm.ipynb` ».
+**Constat (lecture des cellules et des sorties)** :
+- La cellule « Telecharger les modeles » doublait les etapes 2bis, 3, 4bis, 4ter et 6 : arret du serveur, `rmtree` du dossier des modeles, nouveau serveur avec `OLLAMA_MODELS=/tmp/ollama`, double `pull`, tunnel `cloudflared` en plus du tunnel ngrok. Selon l'ordre d'execution, les modeles etaient effaces ou tires deux fois.
+- `os` utilise dans la cellule serveur sans import (dependait de la cellule 2bis) ; `OLLAMA_URL` defini dans une cellule, `localhost:11434` code en dur dans les autres ; payload d'outil `get_weather` ecrit deux fois ; `READONLY_MODELS` toujours faux (branche morte) ; message d'assertion renvoyant a un numero de cellule faux ; cellule `6*9` residuelle.
+- Les sorties enregistrees etaient perimees : `qwen3:14b` charge alors que `MODEL = "gemma4:26b"`, barres de progression `pull` de 1,2 Go.
+**Fait** : 14 cellules au lieu de 18 ; ordre : GPU, Ollama, serveur (environnement dans un seul `os.environ.update`, `OLLAMA_MODELS=/tmp/ollama` car `/kaggle/working` est limite a 20 Go et `gemma4:26b` pese davantage), modeles (boucle de `pull`), prechauffage et appel d'outil (helper `chat`, `WEATHER_TOOL` unique), tunnel ngrok. `cloudflared`, `READONLY_MODELS`, `6*9` retires ; sorties et compteurs d'execution vides ; commentaires et messages en anglais. Syntaxe des cellules verifiee (`ast`).
+**Non verifie** : l'execution sur Kaggle (2 x T4) ; que `gemma4:26b` en Q4 tienne en VRAM avec contexte 32768 et `bge-m3` charges ensemble (sortie perimee : seul `qwen3:14b` y apparaissait).
+**A la charge de pmm** : relancer le notebook de bout en bout sur Kaggle, verifier `Models in memory` (chat et embedding), reporter l'URL ngrok dans le reglage du serveur d'inference d'Odoo. A noter : l'URL ngrok n'est pas authentifiee, toute personne qui la connait peut interroger le modele.
+
+
+## Section 2154 : `dudellm.ipynb` : `import json` mal place corrige (journal, 03/12/2026)
+
+Date : 03/12/2026, branche `feat/odoo-native`. Dernier numero lu avant ecriture : 2153. Sauvegarde : `.scratch/contexte.avant_2154.txt` ; notebook hors depot. **Mandat (pmm)** : sortie `NameError: name 'json' is not defined` a la cellule de verification de l'appel d'outil.
+**Cause (verifiee)** : erreur de ma part en 2153 : `import json` avait ete ajoute par indice a la cellule markdown du titre 5 au lieu de la cellule de code ; l'import n'etait jamais execute.
+**Fait** : import deplace en tete de la cellule de verification ; le titre markdown est redevenu propre. Les 14 cellules ont ete relues.
+**Constat (sortie de pmm, `ollama ps`)** : les deux modeles sont a 100 % GPU, contexte 32768 pour `gemma4:26b`. Taille affichee pour `gemma4:26b` : 2,2 Go, alors que le fichier pese 18 Go : ecart non explique.
+**Non verifie** : la memoire reellement occupee par `gemma4:26b` (`nvidia-smi`) ; l'appel d'outil lui-meme (la cellule a echoue avant).
+**A la charge de pmm** : reexecuter la cellule de verification, puis `!nvidia-smi --query-gpu=memory.used,memory.total --format=csv`.
+
+
+## Section 2155 : Diagnostic « reponse trop lente » puis « erreur de communication » avec une image jointe (journal, 03/12/2026)
+
+Date : 03/12/2026, branche `feat/odoo-native`. Dernier numero lu avant ecriture : 2154. Sauvegarde : `.scratch/contexte.avant_2155.txt` ; aucun code modifie. **Mandat (pmm)** : capture du panneau (deux questions avec capture d'ecran jointe).
+**Constat (`odoo.log`, heures UTC)** : question posee a 13:51:23 ; a 120 s le sondage l'a declaree trop lente, le moteur a continue ; a 13:54:20 `virtual real time limit (176/120s)` : rechargement de tout le serveur (mode threade, `limit_time_real_cron` absent de `odoo.conf`). Reglages enregistres a 13:53:47. Question reposee a 13:54:26 ; a 13:57:22 meme limite (175 s) et rechargement.
+**Deduit (non verifie)** : le delai des reglages a ete releve a 13:53:47 (le sondage restait `pending` apres 120 s) ; le sondage a echoue pendant le rechargement, d'ou « erreur de communication » ; la ligne de cette question est restee `running`.
+**Causes (code lu)** : (1) le moteur n'a aucune echeance globale : ni le delai des reglages ni la limite d'Odoo n'arretent la boucle (10 iterations, 90 s par appel) ; (2) `askAndWait` abandonne au premier sondage en echec ; (3) une ligne `running` dont le processus est tue n'expire que si le panneau la sonde ; elle reste comptee par `_queue_is_full` (20) jusqu'a la purge. Lenteur : avec image, appels au modele de 10 a 37 s, 8 iterations.
+**Autre** : trace Pydantic `Expected none ... field_name='parsed'` : `_create_chat_result` (2149) fait `model_dump()` sur une reponse a sortie structuree.
+**Ecart** : `todo/plan.md` et le document d'architecture annonces ne sont pas sur le disque (`todo/` : `contexte.txt`, `rules.md`).
+**Propose (a valider)** : echeance unique dans le moteur (la plus courte entre le delai des reglages et la limite cron d'Odoo moins une marge), appliquee a la boucle et a chaque appel ; sondage tolerant a une coupure passagere ; expiration des lignes `running` par le cron ; `parsed` exclu du `model_dump`.

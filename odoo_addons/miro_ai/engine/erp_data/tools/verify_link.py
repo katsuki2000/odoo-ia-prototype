@@ -1,7 +1,7 @@
 """Build the "Check in Odoo" link of an ERP answer from the evidence dossier only.
 
 The link is derived from what the agent actually read
-(`scope.request` of the last row read), never from the text written by the LLM.
+(`scope.request` of the last row read, and of the earlier id reads of the same model), never from the text written by the LLM.
 """
 
 from .read_tools import SCHEMA_METHODS
@@ -27,25 +27,28 @@ def _clean_ids(ids):
     return cleaned
 
 
-def _last_data_read(evidence_dossier):
-    for item in reversed(evidence_dossier):
+def _data_reads(evidence_dossier):
+    for item in evidence_dossier:
         if not isinstance(item, dict):
             continue
         scope = item.get('scope')
         if not isinstance(scope, dict) or scope.get('method') in SCHEMA_METHODS:
             continue
         if isinstance(scope.get('model'), str) and isinstance(scope.get('request'), dict):
-            return scope
-    return None
+            yield scope
 
 
 def verify_link(evidence_dossier):
-    """Return {'model': str, 'domain': list} for the last successful data read, or None."""
+    """Return {'model': str, 'domain': list} for the last successful data read, or None.
+
+    After an id read, the link holds every record the agent read by id on that model, not only the last call.
+    """
     if not isinstance(evidence_dossier, (list, tuple)):
         return None
-    scope = _last_data_read(evidence_dossier)
-    if scope is None:
+    scopes = list(_data_reads(evidence_dossier))
+    if not scopes:
         return None
+    scope = scopes[-1]
     method = scope.get('method')
     model = scope['model']
     request = scope['request']
@@ -55,10 +58,13 @@ def verify_link(evidence_dossier):
             return None
         return {'model': model, 'domain': domain}
     if method == IDS_METHOD:
-        ids = _clean_ids(request.get('ids'))
-        if ids is None:
+        if _clean_ids(request.get('ids')) is None:
             return None
-        return {'model': model, 'domain': [['id', 'in', ids]]}
+        ids = {}
+        for item in scopes:
+            if item['model'] == model and item.get('method') == IDS_METHOD:
+                ids.update(dict.fromkeys(_clean_ids(item['request'].get('ids')) or []))
+        return {'model': model, 'domain': [['id', 'in', list(ids)]]}
     return None
 
 

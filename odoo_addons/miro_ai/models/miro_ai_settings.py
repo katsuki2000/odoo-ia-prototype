@@ -55,6 +55,13 @@ class MiroAiSettings(models.Model):
         string='Answer model',
         help='Name of the model on the endpoint above or on the inference server. Empty: the default model of the addon.'
     )
+    send_reasoning_effort = fields.Boolean(
+        string='Send the reasoning level',
+        default=True,
+        help='The assistant asks the model to reason little or not at all for the simple steps. '
+             'Untick it when the endpoint refuses this setting (error "Thinking budget is not supported", '
+             'for example Gemma on the Gemini API): the model then reasons as it does by default.'
+    )
     reasoning_trace_enabled = fields.Boolean(
         string='Reasoning trace',
         default=False,

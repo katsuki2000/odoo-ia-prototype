@@ -552,6 +552,20 @@ msgid "Models"
 msgstr ""
 
 #. module: miro_ai
+#: model:ir.model.fields,field_description:miro_ai.field_miro_ai_settings__send_reasoning_effort
+msgid "Send the reasoning level"
+msgstr ""
+
+#. module: miro_ai
+#: model:ir.model.fields,help:miro_ai.field_miro_ai_settings__send_reasoning_effort
+msgid ""
+"The assistant asks the model to reason little or not at all for the simple "
+"steps. Untick it when the endpoint refuses this setting (error \"Thinking "
+"budget is not supported\", for example Gemma on the Gemini API): the model "
+"then reasons as it does by default."
+msgstr ""
+
+#. module: miro_ai
 #: model:ir.model.fields,help:miro_ai.field_miro_ai_settings__llm_model
 msgid ""
 "Name of the model on the endpoint above or on the inference server. Empty: "

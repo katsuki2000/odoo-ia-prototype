@@ -16,6 +16,7 @@ class RuntimeConfig:
     llm_base_url: str = ''
     llm_model: str = ''
     llm_api_key: str = field(default='', repr=False)
+    send_reasoning_effort: bool = True
     trace_enabled: bool | None = None
 
     @classmethod
@@ -25,6 +26,7 @@ class RuntimeConfig:
             llm_base_url=settings.llm_base_url or '',
             llm_model=settings.llm_model or '',
             llm_api_key=settings._llm_api_key() or '',
+            send_reasoning_effort=settings.send_reasoning_effort,
             trace_enabled=settings.reasoning_trace_enabled,
         )
 
@@ -58,6 +60,11 @@ def llm_model(default):
 
 def llm_key(default):
     return _current.get().llm_api_key or default
+
+
+def reasoning_effort(value):
+    """`value`, or None when the administrator's endpoint refuses a reasoning level."""
+    return value if _current.get().send_reasoning_effort else None
 
 
 def trace_enabled(default):

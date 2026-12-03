@@ -18,7 +18,7 @@ meme convention de nommage
 DRY (Don't Repeat Yourself)
 utilise des trucs universels et standard , n'invente pas, au pire dis moi qu ça sort de l'ordinaire 
 
-> lorsque plusieurs options s"ouvrent , il faut se demander : est ce que là l'ia pourra repondre correctement sur n'importe quel instance odoo 17?
+> lorsque plusieurs options s"ouvrent , il faut se demander : est ce que là l'ia pourra repondre correctement sur n'importe quel instance odoo?
 
 
 ## Règle 1 — Tolérance zéro pour la division par zéro

@@ -40,6 +40,16 @@ def test_read_uses_ids(verify_link):
     assert link == {"model": "product.template", "domain": [["id", "in", [6, 2]]]}
 
 
+def test_id_reads_of_the_same_model_are_merged(verify_link):
+    dossier = [
+        _evidence("read", model="res.partner", ids=[42], fields=["name"]),
+        _evidence("search_count", model="res.partner", domain=[]),
+        _evidence("read", model="sale.order", ids=[9], fields=["name"]),
+        _evidence("read", model="res.partner", ids=[7, 42], fields=["name"]),
+    ]
+    assert verify_link(dossier) == {"model": "res.partner", "domain": [["id", "in", [42, 7]]]}
+
+
 @pytest.mark.parametrize("ids", [[], None, "6", [1, "2"], [True]])
 def test_read_without_valid_ids_has_no_link(verify_link, ids):
     assert verify_link([_evidence("read", ids=ids)]) is None
