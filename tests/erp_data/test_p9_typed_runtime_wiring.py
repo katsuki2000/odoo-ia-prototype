@@ -13,7 +13,7 @@ from engine.core.evidence import (
     start_evidence_collection,
 )
 from engine.erp_data.connector.odoo_context import odoo_uid_ctx
-from engine.erp_data.agent.orm_agent_helpers import QueryPlan, plan_orm_question, resolve_orm_tools
+from engine.erp_data.agent.orm_agent_helpers import QueryPlan, execute_tool_call, plan_orm_question, resolve_orm_tools
 from engine.erp_data.agent.prompts import ORM_AGENT_SYSTEM_PROMPT, build_orm_agent_messages
 from engine.erp_data.tools import read_tools
 
@@ -961,6 +961,7 @@ def test_the_plan_does_not_choose_the_answer_language():
     from engine.erp_data.agent.orm_agent_helpers import format_query_plan
 
     assert "answer_language" not in QueryPlan.model_fields
+    assert "ambiguity" not in QueryPlan.model_fields
     assert "language" not in format_query_plan(QueryPlan(subject="expenses", result_kind="aggregate")).lower()
 
 
@@ -1094,3 +1095,19 @@ def test_orm_messages_state_the_requester_only_when_known():
     assert any("Requester: Marc Demo (res.users id 7, res.partner id 12)" in text for text in known)
     unknown = [m.content for m in build_orm_agent_messages("Mon dernier message ?")]
     assert not any(text.startswith("Requester:") for text in unknown)
+
+
+@pytest.mark.parametrize("domain, message", [
+    ([["reconciled", True]], 'has no operator: write [field, operator, value], for example ["reconciled", "=", true]'),
+    ([["state", "in"]], 'condition ["state", "in"] has no value'),
+    (["state"], '"state" is not a condition'),
+])
+def test_a_malformed_condition_is_refused_whole_with_the_form_to_write(domain, message):
+    """Bench 2140: the model resent ["reconciled", true] twice, because the refusal did not say what was wrong."""
+    from engine.erp_data.tools.langchain_tools import search_count
+
+    _name, _args, observation, _covered = execute_tool_call(
+        {"name": "search_count", "args": {"model": "account.move.line", "domain": domain}, "id": "1"}, [search_count])
+
+    assert observation.startswith("Query refused: invalid arguments for search_count: domain:")
+    assert message in observation

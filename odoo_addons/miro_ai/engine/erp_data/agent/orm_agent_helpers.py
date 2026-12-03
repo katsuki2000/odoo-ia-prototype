@@ -15,14 +15,17 @@ logger = logging.getLogger(__name__)
 
 
 class QueryPlan(BaseModel):
-    """Business constraints extracted before technical ORM fields are selected."""
+    """Business constraints extracted before technical ORM fields are selected.
+
+    No ambiguity: whether a term is ambiguous is decided by the agent after reading the fields; a guess made
+    before any read led the agent to ask the user or to conclude from the schema without reading (bench 2140).
+    """
 
     model_config = ConfigDict(strict=True, extra="forbid")
     subject: str = Field(min_length=1)
     subject_scope: Literal["model", "subset"] = "model"
     conditions: list[str] = Field(default_factory=list)
     result_kind: Literal["count", "list", "aggregate", "top", "detail", "unknown"]
-    ambiguity: str | None = None
 
 
 MEASURE_TOOLS = frozenset({"read_group", "search_read", "read"})
@@ -52,8 +55,7 @@ def format_query_plan(plan: QueryPlan) -> str:
         f"- Mandatory subject: {plan.subject}\n"
         f"- Scope of the subject: {plan.subject_scope}\n"
         f"- Mandatory conditions:\n{conditions}\n"
-        f"- Result: {plan.result_kind}\n"
-        f"- Ambiguity: {plan.ambiguity or 'none'}"
+        f"- Result: {plan.result_kind}"
     )
 
 
@@ -149,8 +151,7 @@ def plan_orm_question(question: str, llm_builder=None, attachments: list | None 
                 "invoices\", \"vendor orders\" or \"journal entries\"), set `subject_scope=model` if it names "
                 "the type of object carried by the model, or `subject_scope=subset` if it designates a population to filter. "
                 "Do not choose `subset` only because the expression has several words. "
-                "If a condition is ambiguous, report it in ambiguity. "
-                "Write the subject, the conditions and the ambiguity in the language of the question."
+                "Write the subject and the conditions in the language of the question."
             ) + (FILE_PLANNING_RULE if attachments else "")),
             HumanMessage(content=question_content(question, attachments or [], with_text=True)),
         ]

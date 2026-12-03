@@ -87,6 +87,26 @@ def _is_domain_leaf(value: Any) -> bool:
     ) and not value[0].lstrip().startswith(("[", "("))
 
 
+def _is_condition(value: Any) -> bool:
+    """A condition, well formed or not: two or three items starting with a field name. It is kept whole, so that
+    a missing operator or value is reported on the condition itself instead of on scattered tokens."""
+    return (isinstance(value, (list, tuple)) and len(value) in (2, 3) and isinstance(value[0], str)
+            and value[0] not in DOMAIN_LOGICAL_OPS and not value[0].lstrip().startswith(("[", "(")))
+
+
+def _condition_error(token: Any) -> str:
+    """What is wrong with a domain item, with the form to write instead."""
+    if not _is_condition(token):
+        return (f"{json.dumps(token, default=str)} is not a condition: write each condition as "
+                "[field, operator, value]")
+    field, second = token[0], token[1]
+    if isinstance(second, str) and second in DOMAIN_LEAF_OPS:
+        return f"condition {json.dumps(list(token), default=str)} has no value: write [field, operator, value]"
+    example = json.dumps([field, "=", second], default=str)
+    return (f"condition {json.dumps(list(token), default=str)} has no operator: write [field, operator, value], "
+            f"for example {example}")
+
+
 def _group_flat_leaves(items: list) -> list:
     """Small models also write a leaf as three consecutive items: 'state', '=', 'draft'."""
     grouped, index = [], 0
@@ -109,7 +129,7 @@ def _flatten_domain_tokens(value: Any) -> Any:
         text = value.strip()
         parsed = _parse_sequence(text) if text.startswith(("[", "(")) else None
         return [value] if parsed is None else _flatten_domain_tokens(parsed)
-    if _is_domain_leaf(value):
+    if _is_condition(value):
         return [value]
     if isinstance(value, list):
         return [token for item in _group_flat_leaves(value) for token in _flatten_domain_tokens(item)]
@@ -138,7 +158,12 @@ def _coerce_domain(value: Any) -> Any:
     value = _coerce_list(value)
     if not isinstance(value, list):
         return value
-    return [_normalize_leaf_value(token) for token in _flatten_domain_tokens(value)]
+    tokens = [_normalize_leaf_value(token) for token in _flatten_domain_tokens(value)]
+    errors = [_condition_error(token) for token in tokens
+              if not ((isinstance(token, str) and token in DOMAIN_LOGICAL_OPS) or _is_domain_leaf(token))]
+    if errors:
+        raise ValueError("; ".join(errors))
+    return tokens
 
 
 ModelName = Annotated[
