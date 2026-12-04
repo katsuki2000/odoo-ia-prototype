@@ -1,7 +1,4 @@
-"""Fixed user-facing texts, in English; Odoo translates them into the language of the requester.
-
-_lt marks a text for the translation export of Odoo, which looks for this keyword in every Python file of the
-addon. The Odoo layer binds the translation of a question with bound_translator; outside Odoo the text is kept.
+"""Fixed user-facing texts
 """
 
 from collections.abc import Callable, Iterator

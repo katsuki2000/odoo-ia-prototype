@@ -40,6 +40,14 @@ def test_answer_without_claims_gives_an_empty_report():
     assert report.claims_total == 0
 
 
+def test_enforce_leaves_no_empty_bold_markers_when_a_bold_clause_is_retired():
+    text = "**Vous avez 128 heures disponibles (16 jours).**\n\nEn détail : 56 heures validées."
+    answer, report = verify_answer_claims(text, VerificationContext(texts=("56 heures", "validées")), VerifierMode.ENFORCE)
+    assert "****" not in answer
+    assert answer.startswith("En détail : 56 heures validées.")
+    assert report.unsupported_claims == 2
+
+
 def test_enforce_retires_only_the_sentence_with_the_unsupported_claim():
     answer, report = verify_answer_claims(ANSWER, _context(), VerifierMode.ENFORCE)
     assert "purchase.group_purchase_director peut approuver" not in answer

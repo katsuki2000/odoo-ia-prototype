@@ -1,4 +1,4 @@
-"""Plain-text subset rendered by the Odoo assistant panel (odoo_addons/miro_ai/static/src/js/miro_ai_markdown.js)."""
+"""Plain-text subset rendered by the Odoo assistant panel (miro_ai/static/src/js/miro_ai_markdown.js)."""
 
 MARKDOWN_FORMAT_RULES = (
     "Write plain text, in short paragraphs. Only **bold**, *italic*, `code` "

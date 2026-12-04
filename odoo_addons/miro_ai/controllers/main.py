@@ -1,4 +1,4 @@
-"""Odoo controller of the MIRO AI assistant: questions are recorded here and answered by a cron worker."""
+"""questions are recorded here and answered by a cron worker."""
 import time
 
 from odoo import _, http

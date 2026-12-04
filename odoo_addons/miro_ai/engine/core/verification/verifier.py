@@ -45,8 +45,9 @@ def _retire(answer: str, claims: list[Claim]) -> str:
         kept.append(answer[cursor:start])
         cursor = end
     kept.append(answer[cursor:])
-    cleaned = re.sub(r"[ \t]+\n", "\n", "".join(kept))
-    cleaned = re.sub(r"\n{3,}", "\n\n", cleaned)
+    cleaned = re.sub(r"\*\*[ \t]*\*\*", "", "".join(kept))  # bold markers left around a removed clause
+    cleaned = re.sub(r"[ \t]+\n", "\n", cleaned)
+    cleaned = re.sub(r"\n{3,}", "\n\n", cleaned).lstrip()
     texts = ", ".join(dict.fromkeys(claim.text for claim in claims))
     return _with_notice(cleaned, f"{translated(RETIREMENT_NOTICE)} {texts}.")
 

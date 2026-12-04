@@ -1,6 +1,4 @@
 """Configuration entered by the administrator, bound for the duration of a request or a job.
-
-Outside Odoo (scripts, benchmarks) nothing is bound and the values of settings.py (.env) apply.
 """
 
 from contextlib import contextmanager
