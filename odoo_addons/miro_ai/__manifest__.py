@@ -1,6 +1,6 @@
 {
     'name': 'MIRO AI Assistant',
-    'version': '17.0.1.0.8',
+    'version': '17.0.1.0.9',
     'category': 'Productivity/AI',
     'summary': 'Intelligent AI Assistant for Odoo (RAG + ORM)',
     'author': 'RAILALA Mahalahatse',

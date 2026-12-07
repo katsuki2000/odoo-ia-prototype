@@ -6974,3 +6974,29 @@ Date : 04/12/2026, branche `feat/odoo-native`. Dernier numero lu avant ecriture 
 **Verification (executions reelles)** : `pytest tests -m "not integration and not embedding_server"` : 759 passed, 3 subtests ; `pyflakes` sans sortie.
 **Non verifie / non corrige** : l'agent ne lit pas `hr.leave`, donc ne sait pas expliquer 128 h ; la 1re reponse donne 39 j « restants » (`remaining_leaves`, sans la demande en attente ; le disponible affiche par Odoo est 36 j) ; l'explication de « Compensatory Days » (heures supplementaires) vient du modele, pas des donnees ; cas ou le retrait laisse un gras ou une puce desequilibres.
 **A la charge de pmm** : redemarrer Odoo, reposer la meme question de suivi.
+
+
+## Section 2159 : README : installation sur un ERP existant, cron et limites de temps (journal, 07/12/2026)
+
+Date : 07/12/2026, branche `feat/odoo-native`. Dernier numero lu avant ecriture : 2158. Sauvegarde : `.scratch/contexte.avant_2159.txt` ; code : `git diff odoo_addons/miro_ai/README.md`. **Mandat (pmm)** : noter dans le README l'installation sur un ERP existant et les precisions sur le cron.
+**Fait** : `odoo_addons/miro_ai/README.md` : Step 6, raison du cron plutot que des workers HTTP, `max_cron_threads` jamais a 0, `limit_time_real_cron` non requis pour l'installation et seulement superieur au delai des reglages ; nouvelle section « Installing on an existing Odoo instance » (sauvegarde, installation sans `-i base`, migrations uniquement lors d'une mise a jour).
+**Non verifie** : contenu des scripts de `migrations/` (non lus) ; installation sur une instance reelle.
+**A la charge de pmm** : relire le README ; faire la sauvegarde et l'installation sur l'ERP cible.
+
+
+## Section 2160 : Langue de la reponse : celle de la question, termes Odoo du compte (journal, 07/12/2026)
+
+Date : 07/12/2026, branche `feat/odoo-native`. Dernier numero lu avant ecriture : 2159. Sauvegarde : `.scratch/contexte.avant_2160.txt` ; code : `git diff`. **Mandat (pmm)** : la reponse suit la langue de la question ; les termes (modeles, libelles, valeurs de selection) sont ceux de l'interface du compte, non traduits (compte anglais, question francaise : reponse francaise avec « Purchase ») ; textes fixes : option A.
+**Constat (code lu)** : `answer_language_rule()` (`engine/core/messages.py`) imposait le locale du compte « whatever the language of the question » (2131) ; le connecteur lit deja les donnees avec la langue du compte (`_session_orm_context`).
+**Fait** : `answer_language_rule()` remplacee par la constante `ANSWER_LANGUAGE_RULE` (langue de la question, termes Odoo recopies tels que lus) dans les trois prompts (agent ERP, refus, RAG) ; precision « Odoo account » dans le prompt de l'agent ; descriptions de `LLMResponse.answer` ; test `test_answer_language.py` reecrit (une regle, independante du locale) ; README (section 2.3) : langue de la question, termes du compte, textes fixes dans la langue du compte.
+**Verification (executions reelles)** : `pytest tests -m "not integration and not embedding_server"` : 758 passed, 3 subtests ; `pyflakes` sans sortie.
+**Non verifie** : comportement de `gemma4:26b` avec la nouvelle regle (prompts reglees sur l'ancienne) ; tests Odoo (non lances) ; la phrase fixe de refus, traduite dans la langue du compte, peut etre reprise telle quelle par le modele dans une reponse a une question d'une autre langue (option A, voulue).
+**A la charge de pmm** : rejouer le banc ERP et le banc RAG ; poser une meme question en francais depuis un compte `en_US` (reponse francaise, terme « Purchase »), puis depuis un compte `fr_FR`.
+
+
+## Section 2161 : Annulation du changement de la section 2160 (journal, 07/12/2026)
+
+Date : 07/12/2026, branche `feat/odoo-native`. Dernier numero lu avant ecriture : 2160. Sauvegarde : `.scratch/contexte.avant_2161.txt`. **Mandat (pmm)** : annuler ce qui a ete fait sur les langues, le comportement d'avant convenait.
+**Fait** : retour exact a l'etat d'avant 2160 : `answer_language_rule()` (locale du compte impose) retablie dans `engine/core/messages.py` et dans les trois prompts ; description `LLMResponse.answer` et prompt de l'agent restaures ; `tests/core/test_answer_language.py` restaure ; README (section 2.3) restaure. La section 2160 reste dans ce journal comme historique, son changement est annule.
+**Verification (executions reelles)** : `git diff` sans difference sur les prompts, `schemas.py` et le test de langue par rapport au dernier commit ; `pyflakes` sans sortie ; `pytest tests -m "not integration and not embedding_server"`  : 759 passed, 3 subtests.
+**Non verifie** : le comportement de l'assistant sur la question de la capture (reponse en francais d'un compte anglais, a rejouer par pmm).

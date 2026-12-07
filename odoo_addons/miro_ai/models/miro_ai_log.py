@@ -160,6 +160,9 @@ class MiroAiLog(models.Model):
         """Answer the oldest pending question, committed as running first so that it is never answered twice."""
         auto_commit = not getattr(threading.current_thread(), 'testing', False)
         timeout = self.env['miro.ai.settings'].sudo().get_active_settings().request_timeout
+        self._expire_abandoned(timeout)
+        if auto_commit:
+            self.env.cr.commit()
         while True:
             self.flush_model(['state'])
             self.env.cr.execute("""
@@ -181,6 +184,16 @@ class MiroAiLog(models.Model):
         log._answer()
         if self.sudo().search_count([('state', '=', 'pending')]):
             self._wake_answer_cron()
+
+    @api.model
+    def _expire_abandoned(self, timeout):
+        """Report as too slow the running questions older than the timeout, left by a stopped cron worker.
+
+        Without it, a question nobody polls any more would count against the queue until the log retention.
+        """
+        cutoff = fields.Datetime.now() - timedelta(seconds=timeout)
+        for log in self.sudo().search([('state', '=', 'running'), ('create_date', '<', cutoff)]):
+            log.with_context(lang=log.language)._expire_if_too_slow(timeout)
 
     def _answer(self):
         """Answer the question under the identity, the company and the language of its requester."""

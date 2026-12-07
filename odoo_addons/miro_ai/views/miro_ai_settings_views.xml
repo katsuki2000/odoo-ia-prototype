@@ -18,8 +18,8 @@
                         <field name="llm_model"/>
                         <field name="send_reasoning_effort"/>
                         <field name="llm_api_key" password="True" placeholder="Enter a new key to replace the saved one"/>
-                        <label for="llm_api_key_set"/>
-                        <div>
+                        <label for="llm_api_key_set" groups="base.group_system"/>
+                        <div groups="base.group_system">
                             <field name="llm_api_key_set" class="oe_inline"/>
                             <button name="action_clear_llm_api_key" type="object" string="Remove the key" class="btn-link"
                                     invisible="not llm_api_key_set"/>

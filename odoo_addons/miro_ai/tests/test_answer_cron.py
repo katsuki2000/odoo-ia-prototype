@@ -113,6 +113,23 @@ class TestAnswerCron(MiroAiCase):
         engine.assert_not_called()
         self.assertEqual(log.state, 'running')
 
+    def test_a_running_question_left_by_a_stopped_worker_is_reported_as_too_slow(self):
+        abandoned = self.logs.browse(self.start(self.alice))
+        recent = self.logs.browse(self.start(self.bob))
+        (abandoned | recent).sudo().write({'state': 'running'})
+        self.env.cr.execute(
+            "UPDATE miro_ai_log SET create_date = %s WHERE id = %s",
+            [fields.Datetime.now() - timedelta(hours=1), abandoned.id])
+        abandoned.invalidate_recordset()
+
+        with self.answering():
+            self.answer_pending()
+
+        self.assertEqual(abandoned.state, 'error')
+        self.assertTrue(abandoned.answer.startswith("The server did not answer within"))
+        self.assertEqual(recent.state, 'running')
+        self.assertFalse(self.logs._queue_is_full(2))
+
     def test_an_answer_arriving_after_the_timeout_report_is_dropped(self):
         log = self.logs.browse(self.start(self.alice))
         log.sudo()._finish("too slow", state='error')
@@ -142,6 +159,12 @@ class TestAnswerCron(MiroAiCase):
 
 @tagged('post_install', '-at_install')
 class TestAnswerLanguage(MiroAiCase):
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        # A new database has only English: Odoo ignores the language of a request until it is active.
+        cls.env['res.lang']._activate_lang('fr_FR')
 
     def test_the_fixed_texts_of_the_engine_are_written_in_the_language_of_the_requester(self):
         from ..engine.core.messages import NO_DATA_ANSWER, translated

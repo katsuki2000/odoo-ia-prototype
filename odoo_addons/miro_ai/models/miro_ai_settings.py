@@ -1,9 +1,11 @@
 """Configuration model of the MIRO AI assistant: inference server, response time limit, log retention and Drive corpus."""
 from odoo import _, models, fields, api
-from odoo.exceptions import UserError
+from odoo.exceptions import AccessError, UserError
 
 DEFAULT_LOG_RETENTION_DAYS = 7
 LLM_API_KEY_PARAMETER = 'miro_ai.llm_api_key'
+# Where the questions and the data read for them are sent: a MIRO AI administrator alone must not redirect them.
+SYSTEM_GROUP = 'base.group_system'
 
 
 class MiroAiSettings(models.Model):
@@ -31,18 +33,21 @@ class MiroAiSettings(models.Model):
     )
 
     inference_host = fields.Char(
+        groups=SYSTEM_GROUP,
         string='Inference server',
         help='Address of the Ollama or vLLM server used for embeddings and, unless an answer model endpoint is set, '
              'for answers, for example http://inference-server:11434 (no path). '
              'Empty: the documents cannot be indexed or searched.'
     )
     llm_base_url = fields.Char(
+        groups=SYSTEM_GROUP,
         string='Answer model endpoint',
         help='Base URL, with its path, of an OpenAI-compatible endpoint (vLLM, a hosted provider...) that answers the '
              'questions instead of the inference server, for example https://api.example.com/v1. '
              'Embeddings stay on the inference server.'
     )
     llm_api_key = fields.Char(
+        groups=SYSTEM_GROUP,
         string='Answer model API key',
         compute='_compute_llm_api_key',
         inverse='_inverse_llm_api_key',
@@ -50,7 +55,7 @@ class MiroAiSettings(models.Model):
              'is never shown again, not even to the assistant. It is stored in the system parameters of the database, '
              'so it is in the backups: use a key limited to this usage. None: the LLM_API_KEY variable of the server.'
     )
-    llm_api_key_set = fields.Boolean(string='API key saved', compute='_compute_llm_api_key')
+    llm_api_key_set = fields.Boolean(string='API key saved', compute='_compute_llm_api_key', groups=SYSTEM_GROUP)
     llm_model = fields.Char(
         string='Answer model',
         help='Name of the model on the endpoint above or on the inference server. Empty: the default model of the addon.'
@@ -111,6 +116,8 @@ class MiroAiSettings(models.Model):
                 self.env['ir.config_parameter'].sudo().set_param(LLM_API_KEY_PARAMETER, settings.llm_api_key)
 
     def action_clear_llm_api_key(self):
+        if not self.env.user.has_group(SYSTEM_GROUP):
+            raise AccessError(_("Only the Odoo administrators may remove the API key."))
         self.env['ir.config_parameter'].sudo().set_param(LLM_API_KEY_PARAMETER, False)
 
     @api.model_create_multi

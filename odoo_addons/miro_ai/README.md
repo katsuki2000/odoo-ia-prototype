@@ -150,10 +150,11 @@ limit_time_real_cron = 3600
 
 *(Replace `<path-to-this-repository>` with the absolute path where you cloned this repository.)*
 
-- The questions are answered by the scheduled action *MIRO AI: answer the questions*, in a cron worker, never in the HTTP workers: each question is recorded, wakes that action, and the browser polls the answer from the database. Keep `max_cron_threads` at 1 or more (default 2). One copy of the action answers one question at a time; to answer several at once, duplicate the action and raise `max_cron_threads` by as many, so the other scheduled actions (Drive synchronization, mail queue) keep a thread.
-- A question is marked running before it is answered: if its cron worker is stopped, that question is reported as too slow to its user and never answered twice.
+- The questions are answered by the scheduled action *MIRO AI: answer the questions*, in a cron worker, never in an HTTP worker (an answer takes 30 to 180 s, and an HTTP worker is stopped after `limit_time_real`, 120 s by default, while serving every other user): each question is recorded, wakes that action, and the browser polls the answer from the database. Keep `max_cron_threads` at 1 or more (default 2, never 0: no question would be answered). The action holds one cron thread for the duration of an answer, so with the default of 2 the other scheduled actions keep the second thread; with 1 they wait. One copy of the action answers one question at a time; to answer several at once, duplicate the action and raise `max_cron_threads` by as many, so the other scheduled actions (Drive synchronization, mail queue) keep a thread.
+- A question is marked running before it is answered: if its cron worker is stopped, that question is reported as too slow, by the next run of the action or by the poll of its user, and never answered twice.
+- The inference server, the answer model endpoint and its API key decide where the questions and the data read for them are sent: only the Odoo administrators (*Settings* group) see and change them; a *MIRO AI Administrator* edits the other settings.
 - The document index is in the Odoo database: every worker reads the same one, with `workers = 0` or more.
-- `limit_time_real_cron` bounds one pass of a scheduled action: the Drive synchronization and the answer to one question. Without it, Odoo applies `limit_time_real` (120 s), which can stop a long first indexing or a slow answer; keep it above the *Maximum response time* of the settings.
+- `limit_time_real_cron` bounds one pass of a scheduled action: the Drive synchronization and the answer to one question. Without it, Odoo applies `limit_time_real` (120 s), which can stop a long first indexing or a slow answer; it only has to exceed the *Maximum response time* of the settings (120 s by default; 300 to 600 is enough), and the installation itself does not require it.
 
 ### Step 7 : Verify the custom Odoo modules
 
@@ -178,6 +179,17 @@ python3 odoo-bin -c odoo.conf -d odoo-dev -i maintenance --stop-after-init
 ### Step 9 : Synchronize the documents into the document index
 
 The documents live in the approved Google Drive folders (subfolders included; PDF, markdown, text and docx files, Google Docs are exported to docx). The scheduled action *MIRO AI: synchronize the Google Drive documents* synchronizes them every 5 minutes: new and changed files are added, and the chunks of files that left the approved folders are removed. In *MIRO AI > Settings*, enter the folder IDs and check *Readable by all assistant users*; also enter the absolute path of the read-only credentials file (it stays on the server; its content is never stored in the database). Without them the documentation mode has no source. See [Google Drive Corpus](#google-drive-corpus).
+
+### Installing on an existing Odoo instance
+
+Steps 0 to 2 and 5 to 8 are for a new machine. On an instance that already runs Odoo 17, skip `-i base` and the PostgreSQL creation, and:
+1. Take a backup of the database (`pg_dump`). The first installation creates tables, the extension `vector`, the groups, the record rules and two scheduled actions.
+2. Put the `odoo_addons` folder of this repository in `addons_path` (Step 6), install the Python packages and system programs (Step 4) and pgvector (Step 5).
+3. Set `limit_time_real_cron` and keep `max_cron_threads` at 1 or more (Step 6), then restart Odoo.
+4. Install the module: `python odoo-bin -c odoo.conf -d <database> -i miro_ai --stop-after-init`, or *Apps > Update Apps List > MIRO AI Assistant > Install*.
+5. Fill *MIRO AI > Settings* (inference server, answer model, Drive folders and credentials file) and make sure the Odoo user can write in `$XDG_DATA_HOME/miro_ai`.
+
+The scripts of `migrations/` run only when an already installed version is updated (`-u miro_ai`), never on a first installation. Before such an update, replay it on a copy of the database.
 
 ---
 

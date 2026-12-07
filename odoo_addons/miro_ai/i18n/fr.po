@@ -518,6 +518,13 @@ msgstr "Erreur de connexion MIRO AI."
 #. odoo-python
 #: code:addons/miro_ai/models/miro_ai_settings.py:0
 #, python-format
+msgid "Only the Odoo administrators may remove the API key."
+msgstr "Seuls les administrateurs Odoo peuvent supprimer la clé API."
+
+#. module: miro_ai
+#. odoo-python
+#: code:addons/miro_ai/models/miro_ai_settings.py:0
+#, python-format
 msgid "MIRO AI has a single configuration: edit the existing one."
 msgstr "MIRO AI n'a qu'une seule configuration : modifiez celle qui existe."
 

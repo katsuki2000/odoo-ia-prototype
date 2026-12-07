@@ -1,5 +1,5 @@
 from odoo.exceptions import AccessError
-from odoo.tests import tagged
+from odoo.tests import new_test_user, tagged
 
 from .common import MiroAiCase
 
@@ -44,6 +44,18 @@ class TestAccess(MiroAiCase):
     def test_only_administrators_read_the_settings_and_their_api_key(self):
         with self.assertRaises(AccessError):
             self.env['miro.ai.settings'].with_user(self.alice).search([])
+
+    def test_only_odoo_administrators_choose_where_the_questions_are_sent(self):
+        miro_admin = new_test_user(self.env, login='miro_admin', groups='base.group_user,miro_ai.group_miro_ai_admin')
+        settings = self.env['miro.ai.settings'].get_active_settings().with_user(miro_admin)
+
+        settings.request_timeout = 60
+        for field in ('inference_host', 'llm_base_url', 'llm_api_key'):
+            with self.subTest(field=field), self.assertRaises(AccessError):
+                settings.write({field: 'https://elsewhere.example.com'})
+        with self.assertRaises(AccessError):
+            settings.action_clear_llm_api_key()
+        self.assertNotIn('llm_base_url', settings.get_views([(False, 'form')])['views']['form']['arch'])
 
     def test_the_api_key_is_write_only(self):
         from ..engine.config.runtime import RuntimeConfig

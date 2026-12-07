@@ -18,6 +18,7 @@ def settings_module(monkeypatch):
     odoo._ = lambda message, *args: message
     exceptions = types.ModuleType("odoo.exceptions")
     exceptions.UserError = Exception
+    exceptions.AccessError = Exception
     odoo.exceptions = exceptions
     monkeypatch.setitem(sys.modules, "odoo", odoo)
     monkeypatch.setitem(sys.modules, "odoo.exceptions", exceptions)

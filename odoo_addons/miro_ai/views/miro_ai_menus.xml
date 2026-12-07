@@ -2,6 +2,7 @@
 <odoo>
     <menuitem id="menu_miro_ai_root"
               name="MIRO Assistant"
+              web_icon="miro_ai,static/description/icon.png"
               sequence="50"
               groups="base.group_user"/>
 
