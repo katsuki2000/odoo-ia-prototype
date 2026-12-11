@@ -145,7 +145,7 @@ db_user = odoo
 db_password = odoo
 addons_path = addons,<path-to-this-repository>/odoo_addons
 workers = 0
-limit_time_real_cron = 3600
+limit_time_real_cron = 600
 ```
 
 *(Replace `<path-to-this-repository>` with the absolute path where you cloned this repository.)*
@@ -154,7 +154,7 @@ limit_time_real_cron = 3600
 - A question is marked running before it is answered: if its cron worker is stopped, that question is reported as too slow, by the next run of the action or by the poll of its user, and never answered twice.
 - The inference server, the answer model endpoint and its API key decide where the questions and the data read for them are sent: only the Odoo administrators (*Settings* group) see and change them; a *MIRO AI Administrator* edits the other settings.
 - The document index is in the Odoo database: every worker reads the same one, with `workers = 0` or more.
-- `limit_time_real_cron` bounds one pass of a scheduled action: the Drive synchronization and the answer to one question. Without it, Odoo applies `limit_time_real` (120 s), which can stop a long first indexing or a slow answer; it only has to exceed the *Maximum response time* of the settings (120 s by default; 300 to 600 is enough), and the installation itself does not require it.
+- Every long step of the addon ends on its own before the time limits of Odoo (see *Time limits* in *Production Environment*): `limit_time_real_cron` is not required. Raising it (300 to 600) only lets a slow answer use the whole *Maximum response time* of the settings.
 
 ### Step 7 : Verify the custom Odoo modules
 
@@ -185,7 +185,7 @@ The documents live in the approved Google Drive folders (subfolders included; PD
 Steps 0 to 2 and 5 to 8 are for a new machine. On an instance that already runs Odoo 17, skip `-i base` and the PostgreSQL creation, and:
 1. Take a backup of the database (`pg_dump`). The first installation creates tables, the extension `vector`, the groups, the record rules and two scheduled actions.
 2. Put the `odoo_addons` folder of this repository in `addons_path` (Step 6), install the Python packages and system programs (Step 4) and pgvector (Step 5).
-3. Set `limit_time_real_cron` and keep `max_cron_threads` at 1 or more (Step 6), then restart Odoo.
+3. Keep `max_cron_threads` at 1 or more (Step 6); `limit_time_real_cron` is optional. Then restart Odoo.
 4. Install the module: `python odoo-bin -c odoo.conf -d <database> -i miro_ai --stop-after-init`, or *Apps > Update Apps List > MIRO AI Assistant > Install*.
 5. Fill *MIRO AI > Settings* (inference server, answer model, Drive folders and credentials file) and make sure the Odoo user can write in `$XDG_DATA_HOME/miro_ai`.
 
@@ -201,7 +201,29 @@ Keep the Google credentials file outside the repository and the addon. Only root
 
 The reasoning trace is off by default: when an administrator turns it on, it writes question previews, tool arguments and excerpts of the data read, one file per day in `reasoning_trace/`, and the daily cleanup deletes the files older than the *Log retention*, like the history.
 
-The document passages are in the Odoo database (model `miro.ai.document.chunk`), so they are in its backups. The addon never writes inside its own folder: the ingestion log and the reasoning trace go to `$XDG_DATA_HOME/miro_ai` (`~/.local/share/miro_ai`), which the Odoo user must be able to write.
+The document passages are in the Odoo database (model `miro.ai.document.chunk`), so they are in its backups. The addon never writes inside its own folder: the ingestion log, the reasoning trace and the pages of a scanned PDF whose OCR spans several passes (`ocr_cache/`, deleted once the file is read, else after the *Log retention*) go to `$XDG_DATA_HOME/miro_ai` (`~/.local/share/miro_ai`), which the Odoo user must be able to write.
+
+### Deployment
+
+An answer takes 30 to 180 s and the Drive synchronization can run for minutes: the AI work never runs in the processes that serve the users.
+
+- **Multiprocess mode in production** (`workers = 2` or more, behind a reverse proxy). In threaded mode (`workers = 0`, the development mode), Odoo restarts the whole server, cutting off every user, as soon as any request or scheduled action exceeds its time limit, whatever module it comes from; in multiprocess mode only the worker at fault is replaced.
+- **An Odoo instance for the background work**, on the same database, when the users must never feel it: a second `odoo-bin` without public HTTP access, which runs the scheduled actions (`max_cron_threads` of 1 or more, `limit_time_real_cron` of 600 or more), while the instances that serve the users run with `max_cron_threads = 0` and a short `limit_time_real`.
+- `max_cron_threads` bounds the questions answered at once: one copy of *MIRO AI: answer the questions* answers one question at a time (Step 6).
+- In development, `workers = 0` is enough: a restart only cuts off the developer. `workers = 2` reproduces production; without a proxy, the real-time features of Odoo (chat, notifications) stop working, MIRO AI does not use them.
+
+### Time limits
+
+Past `limit_time_real` (an HTTP request) or `limit_time_real_cron` (a cron pass, else `limit_time_real`; 120 s by default), Odoo stops the work: whole server restarted in threaded mode, worker killed in multiprocess mode. The addon reads these limits and ends each long step before them, with any configuration (`engine/core/deadline.py`, `time_limit.py`):
+
+| Step | Ends before | When the time is spent |
+|---|---|---|
+| Answer to a question | The *Maximum response time* of the settings, and 80 % of the limit of the cron pass | Each model call and embedding request waits at most its share of the time left; the question is reported as too slow |
+| Drive synchronization | No new document or batch of 32 passages after 50 % of the limit; every call and OCR page ends before 85 % | The passages written are kept, the next pass starts at once and goes on from there |
+| OCR of a scanned PDF | One page at a time, 60 s at most per page | The pages read are kept in `ocr_cache/` and the next pass resumes from the next page |
+| File attached to a question | 60 % of the limit of the HTTP request | The user is asked to send the useful pages only |
+
+The one step that no deadline bounds is the reading of a document without OCR (native PDF, DOCX): it takes seconds.
 
 ---
 
@@ -292,6 +314,7 @@ odoo-ia-prototype/
 │   │   │   │   ├── context.py              #     Verification context
 │   │   │   │   └── sentence_bounds.py      #     Sentence boundary detection
 │   │   │   ├── session/                    #   Reasoning traces
+│   │   │   ├── deadline.py                 #   Deadline of a job: bounds every model call, embedding and OCR page
 │   │   │   ├── evidence.py                 #   Observation evidence collection
 │   │   │   ├── llm.py                      #   LLM client factory
 │   │   │   ├── messages.py                 #   Fixed texts translated by Odoo, language of the answer
@@ -344,6 +367,7 @@ odoo-ia-prototype/
 │   │           └── prompts.py              #     ERP system prompts
 │   ├── controllers/                #   HTTP routes: ask, poll, attach, history
 │   ├── models/                     #   Odoo models (history and answer cron, settings, attachments, passages, Drive sync)
+│   ├── time_limit.py               #   Time limits of Odoo (HTTP request, cron pass) read to end each long step before them
 │   ├── data/                       #   Scheduled actions (answers, Drive synchronization)
 │   ├── migrations/                 #   Upgrade scripts
 │   ├── views/                      #   XML views and menus
@@ -401,7 +425,8 @@ The system mode runs one agent loop over the typed, read-only ORM tools (`fields
 | Installing or updating the module fails on the extension `vector` | pgvector is missing on the PostgreSQL server, or the Odoo role may not create it | Install pgvector (Step 5), then run `CREATE EXTENSION vector;` in the database as a superuser |
 | MIRO AI button not visible in Odoo | Module not loaded or browser cache | Run `python odoo-bin -c odoo.conf -d odoo-dev -u miro_ai --stop-after-init` and refresh with Ctrl+F5 |
 | A document added to Google Drive is not found | The next synchronization has not run yet or the Drive settings or credentials are missing | Wait, or run the scheduled action manually, and check the Odoo log |
-| Odoo restarts during the first indexing | A cron pass exceeded the time limit | Raise `limit_time_real_cron` (Step 6) |
+| Odoo restarts (*virtual real time limit* in the log) | A request or scheduled action exceeded its time limit in threaded mode; the steps of MIRO AI end before it (*Time limits*) | Find the job in the stack dumped by Odoo; in production, run in multiprocess mode (*Deployment*) |
+| A question ends as too slow sooner than the *Maximum response time* | The time limit of the cron pass came first | Raise `limit_time_real_cron` (300 to 600) |
 | Every question ends as too slow | No cron worker answers them (`max_cron_threads = 0`, the action is archived) or the queue is long | Check *MIRO AI: answer the questions* in the scheduled actions and `max_cron_threads` (Step 6) |
 
 ---

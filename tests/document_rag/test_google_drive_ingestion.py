@@ -6,12 +6,13 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 import unittest
+from unittest.mock import patch
 from urllib.parse import parse_qs, urlsplit
 
 from engine.document_rag.ingestion import google_drive as drive
-from engine.document_rag.ingestion.google_drive_sync import refresh_documents, synchronize_google_drive
+from engine.document_rag.ingestion.google_drive_sync import WRITE_BATCH_SIZE, refresh_documents, synchronize_google_drive
 
-from .fake_store import FakeStore
+from .fake_store import FakeStore, chunk
 
 
 
@@ -87,6 +88,31 @@ class GoogleDriveTests(unittest.TestCase):
         result = refresh_documents(self.client, [self.client.record], self.store, loader=loader, chunk_size=256)
         self.assertEqual(self.client.downloads, 2)
         self.assertEqual(len(result['skipped']), 1)
+
+    def test_a_pass_past_its_deadline_stops_before_the_next_document(self):
+        result = refresh_documents(self.client, [self.client.record], self.store, loader=loader, deadline=0)
+
+        self.assertTrue(result['interrupted'])
+        self.assertEqual((self.client.downloads, self.store.rows), (0, {}))
+
+    def test_a_long_document_is_written_by_batches_and_resumed_by_the_next_pass(self):
+        self.client.record['version'] = '2'
+        many = lambda path, *args: ([f'passage {index}' for index in range(WRITE_BATCH_SIZE + 5)],
+                                    [{'chunk_index': index} for index in range(WRITE_BATCH_SIZE + 5)])
+        old = {'old': chunk('old', 'Old', source='https://' + 'drive.google.com/file/d/file_a/view', drive_revision='1')}
+        self.store.rows.update(old)
+        checkpoints = []
+        clock = iter([0, 100])
+        with patch('engine.document_rag.ingestion.google_drive_sync.time.time', lambda: next(clock)):
+            first = refresh_documents(self.client, [self.client.record], self.store, loader=many,
+                                      checkpoint=lambda: checkpoints.append(len(self.store.rows)), deadline=50)
+
+        self.assertTrue(first['interrupted'])
+        self.assertEqual(checkpoints, [WRITE_BATCH_SIZE + 1])
+        self.assertIn('old', self.store.rows)
+        second = refresh_documents(self.client, [self.client.record], self.store, loader=many)
+        self.assertEqual((second['chunks_added'], second['chunks_deleted']), (5, 1))
+        self.assertEqual(len(self.store.rows), WRITE_BATCH_SIZE + 5)
 
     def test_native_docs_export_as_docx_and_shortcuts_are_skipped(self):
         self.assertEqual(drive.document_suffix({'mimeType': drive.DOC_MIME}), '.docx')

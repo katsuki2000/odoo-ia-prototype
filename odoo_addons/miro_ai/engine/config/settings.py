@@ -28,6 +28,7 @@ STANDALONE_QUESTION_MAX_TOKENS = 128
 ERP_REASONING_EFFORT = None
 LLM_REQUEST_TIMEOUT_SECONDS = 90.0
 LLM_MAX_RETRIES = 1
+LLM_MIN_CALL_SECONDS = 10.0  # a model call is not started with less time left before the deadline of the job
 
 # ---------------------------------------------------------------------------
 # Embedding
@@ -36,6 +37,8 @@ EMBEDDING_BASE_URL = _ollama_url
 EMBEDDING_MODEL = 'bge-m3:latest'
 EMBEDDING_API_KEY = 'ollama'
 EMBEDDING_TIMEOUT = 30.0
+EMBEDDING_MIN_CALL_SECONDS = 2.0
+OCR_PAGE_TIMEOUT_SECONDS = 60.0  # one page that Tesseract cannot read in this time is skipped
 
 # ---------------------------------------------------------------------------
 # Data folder: what the addon writes, outside its own folder
@@ -46,6 +49,7 @@ REASONING_TRACE_DIR = DATA_DIR / 'reasoning_trace'
 # Single file written before the daily files; deleted once older than the retention.
 LEGACY_REASONING_TRACE_PATH = DATA_DIR / 'reasoning_trace.jsonl'
 INGESTION_LOG_PATH = DATA_DIR / 'ingestion.log'
+OCR_CACHE_DIR = DATA_DIR / 'ocr_cache'  # pages already read of a scanned PDF whose OCR is spread over several passes
 
 # ---------------------------------------------------------------------------
 # RAG / document retrieval

@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import time
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from urllib.error import HTTPError
@@ -12,8 +13,20 @@ from .document_loader import load_document
 from .google_drive import GoogleDriveClient, document_suffix, validate_drive_id
 
 
+# Passages embedded and written together: the progress of a long document is kept between two batches.
+WRITE_BATCH_SIZE = 32
+
+
 class DriveScopeUnavailable(Exception):
     pass
+
+
+class SyncTimeUp(Exception):
+    """The time of this synchronization pass is spent; the next pass resumes from the passages already written."""
+
+
+def _time_up(deadline):
+    return deadline is not None and time.time() >= deadline
 
 
 def _source_url(file_id):
@@ -41,8 +54,12 @@ def drive_inventory(store):
     return [(chunk['id'], chunk['metadata']) for chunk in chunks]
 
 
-def _refresh_document(client, record, store, loader, chunk_size, chunk_overlap, profile):
-    """Index one readable document; return (status, chunks_added, chunks_deleted)."""
+def _refresh_document(client, record, store, loader, chunk_size, chunk_overlap, profile, checkpoint=None, deadline=None):
+    """Index one readable document; return (status, chunks_added, chunks_deleted).
+
+    The new passages are written by batches, each one kept by the checkpoint; the passages of the previous revision
+    are deleted only once every new one is written, so that the document stays searchable meanwhile.
+    """
     file_id = validate_drive_id(record['id'])
     source = _source_url(file_id)
     revision = str(record.get('version') or record.get('modifiedTime') or '')
@@ -65,18 +82,27 @@ def _refresh_document(client, record, store, loader, chunk_size, chunk_overlap, 
         new_ids.append('drive_' + hashlib.sha256(f'{source}\0{revision}\0{profile}\0{index}\0{text}'.encode()).hexdigest())
     old_ids = {chunk['id'] for chunk in existing}
     pending = [index for index, chunk_id in enumerate(new_ids) if chunk_id not in old_ids]
+    for start in range(0, len(pending), WRITE_BATCH_SIZE):
+        if start and _time_up(deadline):
+            raise SyncTimeUp
+        batch = pending[start:start + WRITE_BATCH_SIZE]
+        with store.atomic():
+            store.add([new_ids[index] for index in batch], [chunks[index] for index in batch],
+                      [metadatas[index] for index in batch])
+        if checkpoint:
+            checkpoint()
     with store.atomic():
-        store.add([new_ids[index] for index in pending], [chunks[index] for index in pending],
-                  [metadatas[index] for index in pending])
         chunks_deleted = store.delete(list(old_ids - set(new_ids)))
     return ('updated' if old_ids else 'added'), len(pending), chunks_deleted
 
 
 def refresh_documents(client, records, store, loader=None, chunk_size=RAG_CHUNK_SIZE, chunk_overlap=RAG_CHUNK_OVERLAP,
-                      checkpoint=None):
+                      checkpoint=None, deadline=None):
     """Index new and changed readable documents; a failed document keeps its previous chunks.
 
-    checkpoint is called after each indexed document, so that a long first indexing keeps its progress.
+    checkpoint is called after each written batch and each indexed document, so that a long first indexing keeps its
+    progress. Past the deadline (a time.time() value) no new batch starts: the result is marked interrupted and the
+    next pass goes on from there, instead of the pass being stopped by Odoo's time limit.
     """
     if loader is None:
         loader = load_document
@@ -84,9 +110,15 @@ def refresh_documents(client, records, store, loader=None, chunk_size=RAG_CHUNK_
     profile = f'google-drive-v4:{EMBEDDING_MODEL}:{chunk_size}:{chunk_overlap}'
     for record in records:
         source = _source_url(validate_drive_id(record['id']))
+        if _time_up(deadline):
+            result['interrupted'] = True
+            break
         try:
             status, chunks_added, chunks_deleted = _refresh_document(
-                client, record, store, loader, chunk_size, chunk_overlap, profile)
+                client, record, store, loader, chunk_size, chunk_overlap, profile, checkpoint, deadline)
+        except SyncTimeUp:
+            result['interrupted'] = True
+            break
         except Exception as error:
             result['failed'][source] = type(error).__name__
             continue
@@ -99,7 +131,7 @@ def refresh_documents(client, records, store, loader=None, chunk_size=RAG_CHUNK_
 
 
 def synchronize_google_drive(client, folder_ids, store, loader=None, chunk_size=RAG_CHUNK_SIZE,
-                             chunk_overlap=RAG_CHUNK_OVERLAP, max_files=DEFAULT_MAX_FILES, checkpoint=None):
+                             chunk_overlap=RAG_CHUNK_OVERLAP, max_files=DEFAULT_MAX_FILES, checkpoint=None, deadline=None):
     if not folder_ids:
         raise ValueError('Configure at least one approved Drive folder.')
     if chunk_size <= 0 or not 0 <= chunk_overlap < chunk_size or max_files <= 0:
@@ -114,18 +146,18 @@ def synchronize_google_drive(client, folder_ids, store, loader=None, chunk_size=
     readable_ids = {record['id'] for record in readable}
     deleted = store.delete([chunk_id for chunk_id, metadata in drive_inventory(store)
                             if metadata['drive_file_id'] not in readable_ids])
-    result = refresh_documents(client, readable, store, loader, chunk_size, chunk_overlap, checkpoint)
+    result = refresh_documents(client, readable, store, loader, chunk_size, chunk_overlap, checkpoint, deadline)
     result['chunks_deleted'] += deleted
-    result['status'] = 'partial' if result['failed'] else 'complete'
+    result['status'] = 'interrupted' if result.get('interrupted') else 'partial' if result['failed'] else 'complete'
     return result
 
 
-def configured_synchronizer(settings, store, checkpoint=None):
+def configured_synchronizer(settings, store, checkpoint=None, deadline=None):
     """Return the function that runs one synchronization of the approved Drive folders."""
     client = GoogleDriveClient(timeout=settings.timeout, max_bytes=settings.max_bytes,
                                credentials_file=settings.credentials_file)
 
     def synchronize():
         return synchronize_google_drive(client, settings.folder_ids, store, max_files=settings.max_files,
-                                        checkpoint=checkpoint)
+                                        checkpoint=checkpoint, deadline=deadline)
     return synchronize

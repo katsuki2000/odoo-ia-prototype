@@ -130,6 +130,23 @@ class TestAnswerCron(MiroAiCase):
         self.assertEqual(recent.state, 'running')
         self.assertFalse(self.logs._queue_is_full(2))
 
+    def test_an_answer_stopped_at_its_deadline_is_reported_as_too_slow(self):
+        from ..engine.core.deadline import DeadlineReached, time_left
+
+        log = self.logs.browse(self.start(self.alice))
+        seen = []
+
+        def engine(*args):
+            seen.append(time_left())
+            raise DeadlineReached
+
+        with self.answering(side_effect=engine):
+            self.answer_pending()
+
+        self.assertEqual(log.state, 'error')
+        self.assertTrue(log.answer.startswith("The server did not answer within"))
+        self.assertTrue(0 < seen[0] <= self.env['miro.ai.settings'].get_active_settings().request_timeout)
+
     def test_an_answer_arriving_after_the_timeout_report_is_dropped(self):
         log = self.logs.browse(self.start(self.alice))
         log.sudo()._finish("too slow", state='error')

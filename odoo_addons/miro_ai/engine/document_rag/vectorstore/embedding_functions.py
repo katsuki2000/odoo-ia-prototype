@@ -6,6 +6,7 @@ from typing import List, Optional
 import requests
 
 from ...config import settings
+from ...core.deadline import DeadlineReached, call_timeout, time_left
 
 
 class OllamaEmbeddingFunction:
@@ -24,11 +25,16 @@ class OllamaEmbeddingFunction:
         payload = {'model': self.model, 'input': texts}
         headers = {'Content-Type': 'application/json', 'Authorization': f'Bearer {self.api_key}'}
         for attempt in range(1, self.max_retries + 1):
+            # Under a job deadline, the attempts left share the time left.
+            timeout = call_timeout(self.timeout, settings.EMBEDDING_MIN_CALL_SECONDS, self.max_retries - attempt + 1)
             try:
-                response = requests.post(self.endpoint, json=payload, headers=headers, timeout=self.timeout)
+                response = requests.post(self.endpoint, json=payload, headers=headers, timeout=timeout)
                 break
-            except (requests.exceptions.ConnectionError, requests.exceptions.Timeout):
+            except (requests.exceptions.ConnectionError, requests.exceptions.Timeout) as error:
                 if attempt == self.max_retries:
+                    left = time_left()
+                    if left is not None and left < settings.EMBEDDING_MIN_CALL_SECONDS:
+                        raise DeadlineReached from error
                     raise
                 time.sleep(2 ** (attempt - 1))
         response.raise_for_status()

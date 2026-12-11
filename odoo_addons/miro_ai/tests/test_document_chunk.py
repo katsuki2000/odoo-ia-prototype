@@ -136,3 +136,36 @@ class TestDocumentChunk(TransactionCase):
 
         with self.assertRaises(AccessError):
             self.env['miro.ai.document.chunk'].with_user(user).search([])
+
+
+@tagged('post_install', '-at_install')
+class TestTimeLimits(TransactionCase):
+
+    def deadline(self, function, limit_time_real_cron, limit_time_real=120, start_time=1000.0, share=0.5):
+        from unittest.mock import patch
+        from .. import time_limit
+
+        limits = {'limit_time_real_cron': limit_time_real_cron, 'limit_time_real': limit_time_real}
+        with patch.object(time_limit, 'server_config', limits), \
+                patch.object(time_limit.threading.current_thread(), 'start_time', start_time, create=True):
+            return getattr(time_limit, function)(share)
+
+    def test_the_long_steps_end_within_the_time_limits_of_odoo(self):
+        self.assertEqual(self.deadline('cron_pass_deadline', -1), 1060.0)
+        self.assertEqual(self.deadline('cron_pass_deadline', 600), 1300.0)
+        self.assertEqual(self.deadline('request_deadline', 600, limit_time_real=60), 1030.0)
+        self.assertIsNone(self.deadline('cron_pass_deadline', 0, limit_time_real=0))
+
+    def test_an_interrupted_synchronization_wakes_its_cron_again(self):
+        from unittest.mock import patch
+        from ..engine.core.deadline import DeadlineReached
+
+        cron = self.env.ref('miro_ai.cron_miro_ai_drive_sync')
+        target = 'odoo.addons.miro_ai.models.miro_ai_drive_sync.synchronize_drive'
+        for outcome in ({'return_value': {'status': 'interrupted', 'interrupted': True}},
+                        {'side_effect': DeadlineReached}):
+            self.env['ir.cron.trigger'].search([('cron_id', '=', cron.id)]).unlink()
+            with self.subTest(outcome=outcome), patch(target, **outcome):
+                self.env['miro.ai.drive.sync']._cron_synchronize()
+
+                self.assertTrue(self.env['ir.cron.trigger'].search([('cron_id', '=', cron.id)]))

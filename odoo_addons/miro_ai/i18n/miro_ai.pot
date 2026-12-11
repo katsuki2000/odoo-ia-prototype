@@ -863,6 +863,13 @@ msgstr ""
 #. odoo-python
 #: code:addons/miro_ai/controllers/main.py:0
 #, python-format
+msgid "This file takes too long to read: send its useful pages only."
+msgstr ""
+
+#. module: miro_ai
+#. odoo-python
+#: code:addons/miro_ai/controllers/main.py:0
+#, python-format
 msgid "This file is too large."
 msgstr ""
 

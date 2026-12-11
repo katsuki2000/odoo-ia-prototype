@@ -5,11 +5,16 @@ from odoo import _, http
 from odoo.http import request
 
 from ..engine.config.settings import ASK_JOB_MAX_PENDING
+from ..engine.core.deadline import DeadlineReached, bound_deadline
 from ..engine.core.graph.graph import SOURCE_MODES
 from ..engine.document_rag.attachments.attach import AttachmentTooLarge, InvalidAttachment, read_upload
 from ..engine.document_rag.attachments.reader import UnreadableAttachment, UnsupportedAttachment
 from ..engine.document_rag.attachments.store import AttachmentLimitReached
 from ..engine.erp_data.tools.verify_link import stored_verify_link
+from ..time_limit import request_deadline
+
+# The reading of a file (OCR of a scan) ends before this share of the time limit of the HTTP request.
+ATTACH_REQUEST_SHARE = 0.6
 
 
 def _attachment_error_message(error):
@@ -19,6 +24,7 @@ def _attachment_error_message(error):
         AttachmentTooLarge: _("This file is too large."),
         UnsupportedAttachment: _("This file type is not supported. Use PDF, DOCX, TXT, MD, PNG, JPG or WEBP."),
         UnreadableAttachment: _("Nothing readable was found."),
+        DeadlineReached: _("This file takes too long to read: send its useful pages only."),
     }.get(type(error), _("The file could not be read."))
 
 
@@ -95,10 +101,11 @@ class MiroAiController(http.Controller):
         if not (session_id and filename and content_base64):
             return {'error': _("No file received.")}
         try:
-            name, attachment, truncated = read_upload(filename, content_base64)
+            with bound_deadline(request_deadline(ATTACH_REQUEST_SHARE)):
+                name, attachment, truncated = read_upload(filename, content_base64)
             request.env['miro.ai.attachment']._attach(session_id, name, attachment.text, attachment.image_url)
         except (InvalidAttachment, AttachmentLimitReached, AttachmentTooLarge,
-                UnsupportedAttachment, UnreadableAttachment) as error:
+                UnsupportedAttachment, UnreadableAttachment, DeadlineReached) as error:
             return {'error': _attachment_error_message(error)}
         return {'name': name, 'characters': len(attachment.text), 'truncated': truncated}
 

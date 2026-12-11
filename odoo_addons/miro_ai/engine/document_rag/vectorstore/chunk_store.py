@@ -67,7 +67,7 @@ class ChunkStore:
         self.cursor.execute('SAVEPOINT miro_ai_chunks')
         try:
             yield
-        except Exception:
+        except BaseException:  # DeadlineReached too: a half-written block is never kept
             self.cursor.execute('ROLLBACK TO SAVEPOINT miro_ai_chunks')
             raise
         self.cursor.execute('RELEASE SAVEPOINT miro_ai_chunks')

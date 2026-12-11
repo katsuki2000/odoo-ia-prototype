@@ -52,6 +52,15 @@ def test_nothing_is_written_when_nothing_changed():
     write.assert_not_called()
 
 
+def test_an_interrupted_pass_is_not_an_error():
+    outcome = {"status": "interrupted", "interrupted": True, "added": ["file"], "failed": {}}
+
+    result, _, write = _run(lambda: outcome)
+
+    assert result == outcome
+    write.assert_called_once_with(event_type=DRIVE_SYNC, result=outcome, status="success")
+
+
 def test_a_failure_is_reported_and_written_as_an_error():
     def fail():
         raise TimeoutError

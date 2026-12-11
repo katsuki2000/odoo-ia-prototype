@@ -5,7 +5,7 @@ questions" in a cron worker, and completed when its answer is ready, so that any
 """
 import logging
 import threading
-from datetime import timedelta
+from datetime import timedelta, timezone
 from odoo import _, models, fields, api
 from odoo.osv.expression import OR
 
@@ -13,6 +13,9 @@ _logger = logging.getLogger(__name__)
 MAX_SESSION_LIST_LIMIT = 1000
 PURGE_BATCH_SIZE = 1000
 UNFINISHED_STATES = ('pending', 'running')
+# The answer ends before this share of the time limit of the cron pass: the rest covers the record of the answer
+# and the other scheduled actions of the same pass.
+ANSWER_PASS_SHARE = 0.8
 
 
 def _answer_values(response):
@@ -199,24 +202,40 @@ class MiroAiLog(models.Model):
         """Answer the question under the identity, the company and the language of its requester."""
         from ..engine.config.runtime import RuntimeConfig
         from ..engine.config.settings import CHAT_HISTORY_MAX_MESSAGES
+        from ..engine.core.deadline import DeadlineReached, bound_deadline
         from ..engine.core.graph.answer import answer_question
         from ..engine.core.messages import bound_translator
         from ..engine.document_rag.vectorstore.chunk_store import chunk_store_cursor
 
         self.ensure_one()
         requester = self.with_user(self.user_id)
+        settings = self.env['miro.ai.settings'].sudo().get_active_settings()
+        deadline = self._answer_deadline(settings.request_timeout)
         try:
-            config = RuntimeConfig.from_settings(self.env['miro.ai.settings'].sudo().get_active_settings())
+            config = RuntimeConfig.from_settings(settings)
             history = requester._chat_history(self.session_id, CHAT_HISTORY_MAX_MESSAGES // 2)
             attachments = requester.env['miro.ai.attachment']._conversation_files(self.session_id)
-            with chunk_store_cursor(self.env.cr), bound_translator(self._translate):
+            with chunk_store_cursor(self.env.cr), bound_translator(self._translate), bound_deadline(deadline):
                 values = _answer_values(answer_question(
                     self.question, history, attachments, self.source_mode, self.user_id.id, self.company_id.id,
                     self.language, self.env.cr.dbname, config, self.user_id.tz))
+        except DeadlineReached:
+            _logger.info("Miro AI: the answer was stopped at its deadline")
+            values = {'answer': self._too_slow_message(round(self._elapsed_ms() / 1000)), 'state': 'error'}
         except Exception:
             _logger.exception("Miro AI: the answer failed")
             values = {'answer': self._unavailable_message(), 'state': 'error'}
         self._finish(**values)
+
+    def _answer_deadline(self, request_timeout):
+        """When the answer must be over: the response time limit of the settings, counted from the question, or
+        before the time limit of the cron pass when it comes first, so that Odoo never stops the pass."""
+        from ..time_limit import cron_pass_deadline
+
+        self.ensure_one()
+        asked = self.create_date.replace(tzinfo=timezone.utc).timestamp()
+        limits = [asked + request_timeout, cron_pass_deadline(ANSWER_PASS_SHARE)]
+        return min(limit for limit in limits if limit is not None)
 
     def _finish(self, answer, sources=None, metadata=None, state='success'):
         """Complete the unfinished requests, elevated like their creation; a request already completed is left alone.

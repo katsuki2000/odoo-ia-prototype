@@ -91,9 +91,11 @@ def main():
         odoo.http.Controller = object
         odoo.http.route = lambda *args, **kwargs: lambda function: function
         odoo.http.request = types.SimpleNamespace()
+        odoo.tools = types.ModuleType("odoo.tools")
+        odoo.tools.config = {"limit_time_real": 0, "limit_time_real_cron": -1}
         package = types.ModuleType("miro_ai")
         package.__path__ = [str(ADDON)]
-        for name, module in {"odoo": odoo, "odoo.http": odoo.http, "miro_ai": package}.items():
+        for name, module in {"odoo": odoo, "odoo.http": odoo.http, "odoo.tools": odoo.tools, "miro_ai": package}.items():
             patch.setitem(sys.modules, name, module)
         yield importlib.import_module("miro_ai.controllers.main")
         for name in [name for name in sys.modules if name.startswith("miro_ai.")]:

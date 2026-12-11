@@ -9,8 +9,10 @@ from ..config.settings import (
     LLM_MODEL,
     LLM_API_KEY,
     LLM_MAX_RETRIES,
+    LLM_MIN_CALL_SECONDS,
     LLM_REQUEST_TIMEOUT_SECONDS,
 )
+from .deadline import DeadlineReached, call_timeout, time_left
 
 
 TOOL_CALL_EXTRAS = 'tool_call_extras'
@@ -78,9 +80,20 @@ _THOUGHT = re.compile(r'<(thought|think)>.*?(?:</\1>|$)', re.DOTALL)
 def invoke_llm(llm, messages: list):
     """Call the model once; connection retries are the client's own.
 
+    Under a deadline (core/deadline.py) each attempt waits at most its share of the time left, and a call that fails
+    once the time is spent reports the deadline rather than an unreachable model.
     Some endpoints (Gemini API) return the reasoning inside the text, between thought tags: it is not part of the answer.
     """
-    response = llm.invoke(messages)
+    if time_left() is None:
+        response = llm.invoke(messages)
+    else:
+        timeout = call_timeout(LLM_REQUEST_TIMEOUT_SECONDS, LLM_MIN_CALL_SECONDS, LLM_MAX_RETRIES + 1)
+        try:
+            response = llm.invoke(messages, timeout=timeout)
+        except Exception as error:
+            if time_left() < LLM_MIN_CALL_SECONDS:
+                raise DeadlineReached from error
+            raise
     content = getattr(response, 'content', None)
     if isinstance(content, str) and _THOUGHT.search(content):
         return response.model_copy(update={'content': _THOUGHT.sub('', content).strip()})

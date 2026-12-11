@@ -9,10 +9,15 @@ Chunks documents with RecursiveCharacterTextSplitter (sizes from config.settings
 
 from __future__ import annotations
 
-from ...config.settings import RAG_CHUNK_OVERLAP, RAG_CHUNK_SIZE
+import hashlib
 import logging
+import shutil
+import time
 from pathlib import Path
 from typing import Any, Optional
+
+from ...config.settings import OCR_CACHE_DIR, OCR_PAGE_TIMEOUT_SECONDS, RAG_CHUNK_OVERLAP, RAG_CHUNK_SIZE
+from ...core.deadline import DeadlineReached, call_timeout, ensure_time_left
 
 try:
     from pypdf import PdfReader
@@ -49,38 +54,90 @@ def extract_pages_text(reader: Any) -> str:
     return "\n\n".join(text_parts)
 
 
-def extract_text_via_ocr(pdf_path: str | Path, max_pages: int | None = None) -> str:
-    """Extract text from the first max_pages pages (all by default) of a PDF via OCR (Tesseract)."""
+def _page_count(pdf_path: Path, max_pages: int | None) -> int:
+    from pdf2image import pdfinfo_from_path
+
+    pages = int(pdfinfo_from_path(str(pdf_path), timeout=call_timeout(OCR_PAGE_TIMEOUT_SECONDS, 1.0))["Pages"])
+    return min(pages, max_pages) if max_pages else pages
+
+
+def _ocr_page(pdf_path: Path, page_num: int) -> str:
+    """Text of one page; a page Tesseract cannot read in its time (or the time left of the job) is skipped."""
+    from pdf2image import convert_from_path
+
+    timeout = call_timeout(OCR_PAGE_TIMEOUT_SECONDS, 1.0)
+    images = convert_from_path(str(pdf_path), first_page=page_num, last_page=page_num, timeout=timeout)
+    try:
+        return pytesseract.image_to_string(images[0], lang="fra+eng", config="--psm 1 --oem 3",
+                                           timeout=call_timeout(OCR_PAGE_TIMEOUT_SECONDS, 1.0)) if images else ""
+    except RuntimeError as error:  # pytesseract's timeout
+        ensure_time_left(1.0)
+        logger.warning("OCR of page %d stopped after %ss: %s", page_num, OCR_PAGE_TIMEOUT_SECONDS, error)
+        return ""
+
+
+def extract_text_via_ocr(pdf_path: str | Path, max_pages: int | None = None, cache: bool = False) -> str:
+    """Extract text from the first max_pages pages (all by default) of a PDF via OCR (Tesseract), page by page.
+
+    Each page is converted and read alone, so that memory stays bounded and a job deadline (core/deadline.py) stops the
+    OCR between two pages. With `cache`, the pages read are kept in OCR_CACHE_DIR under the hash of the file, so that
+    a long scan spread over several passes resumes where it stopped; the cache of a file is deleted once it is read.
+    """
     if not pytesseract or not Image:
         logger.error("pytesseract or Pillow not available for OCR")
         return ""
 
     try:
-        from pdf2image import convert_from_path
+        import pdf2image  # noqa: F401
     except ImportError:
         logger.error("pdf2image not installed, cannot perform OCR")
         return ""
 
-    text_parts = []
+    pdf_path = Path(pdf_path)
+    cache_dir = OCR_CACHE_DIR / hashlib.sha256(pdf_path.read_bytes()).hexdigest() if cache else None
     try:
-        images = convert_from_path(str(pdf_path), last_page=max_pages)
-        logger.info("Converted %d pages for OCR", len(images))
-
-        for page_num, image in enumerate(images):
-            try:
-                text = pytesseract.image_to_string(
-                    image,
-                    lang="fra+eng",
-                    config="--psm 1 --oem 3",
-                )
-                if text.strip():
-                    text_parts.append(f"--- Page {page_num + 1} (OCR) ---\n{text}")
-            except Exception as e:
-                logger.warning("OCR failed on page %d: %s", page_num + 1, e)
+        pages = _page_count(pdf_path, max_pages)
     except Exception as e:
-        logger.error("Error converting PDF to images for OCR: %s", e)
+        logger.error("Error reading the pages of the PDF for OCR: %s", e)
+        return ""
+    logger.info("OCR of %d pages", pages)
 
+    text_parts = []
+    for page_num in range(1, pages + 1):
+        ensure_time_left(OCR_PAGE_TIMEOUT_SECONDS / 4)
+        cached = cache_dir / f"{page_num}.txt" if cache_dir else None
+        if cached and cached.exists():
+            text = cached.read_text(encoding="utf-8")
+        else:
+            try:
+                text = _ocr_page(pdf_path, page_num)
+            except DeadlineReached:
+                raise
+            except Exception as e:
+                logger.warning("OCR failed on page %d: %s", page_num, e)
+                text = ""
+            if cached:
+                cached.parent.mkdir(parents=True, exist_ok=True)
+                cached.write_text(text, encoding="utf-8")
+        if text.strip():
+            text_parts.append(f"--- Page {page_num} (OCR) ---\n{text}")
+    if cache_dir:
+        shutil.rmtree(cache_dir, ignore_errors=True)
     return "\n\n".join(text_parts)
+
+
+def prune_ocr_cache(retention_days: int) -> int:
+    """Delete the pages cached for files whose OCR was left unfinished for longer than the retention."""
+    cutoff = time.time() - retention_days * 86400
+    deleted = 0
+    for folder in OCR_CACHE_DIR.glob("*") if OCR_CACHE_DIR.exists() else []:
+        try:
+            if folder.stat().st_mtime < cutoff:
+                shutil.rmtree(folder)
+                deleted += 1
+        except OSError as error:
+            logger.error("Failed to delete the OCR cache %s: %s", folder.name, error)
+    return deleted
 
 
 def assess_ocr_quality(text: str) -> str:
@@ -202,7 +259,8 @@ class PDFLoader:
         return extract_pages_text(reader)
 
     def _extract_text_via_ocr(self, pdf_path: Path) -> str:
-        return extract_text_via_ocr(pdf_path)
+        # The documents of the knowledge base keep their progress between two synchronization passes.
+        return extract_text_via_ocr(pdf_path, cache=True)
 
     @staticmethod
     def _assess_ocr_quality(text: str) -> str:

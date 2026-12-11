@@ -22,17 +22,21 @@ def failure_report(error):
     return report
 
 
-def synchronize_drive(settings: GoogleDriveSettings, checkpoint=None) -> dict | None:
-    """Synchronize the approved Drive folders into the passage store; None when no corpus is approved."""
+def synchronize_drive(settings: GoogleDriveSettings, checkpoint=None, deadline=None) -> dict | None:
+    """Synchronize the approved Drive folders into the passage store; None when no corpus is approved.
+
+    An interrupted pass (deadline reached) is not a failure: the next pass goes on from where it stopped.
+    """
     if not settings.folder_ids or not settings.approved_for_rag:
         logger.debug("Drive synchronization off: set the folders and their approval in the MIRO AI settings.")
         return None
     try:
-        result = configured_synchronizer(settings, current_store(), checkpoint)()
+        result = configured_synchronizer(settings, current_store(), checkpoint, deadline)()
     except Exception as error:
         result = failure_report(error)
     complete = result.get("status") == "complete"
-    (logger.info if complete else logger.warning)("Drive synchronization: %s", result)
+    succeeded = complete or result.get("status") == "interrupted"
+    (logger.info if succeeded else logger.warning)("Drive synchronization: %s", result)
     if not complete or any(result.get(key) for key in CHANGE_KEYS):
-        write_ingestion_event(event_type=DRIVE_SYNC, result=result, status="success" if complete else "error")
+        write_ingestion_event(event_type=DRIVE_SYNC, result=result, status="success" if succeeded else "error")
     return result
